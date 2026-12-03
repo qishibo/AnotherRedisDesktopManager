@@ -5,7 +5,7 @@
       <el-input
         ref="keyNameInput"
         :value="$util.bufToString(keyName)"
-        @change='changeKeyInput'
+        @input='changeKeyInput'
         @keyup.enter.native="renameKey"
         :title="$t('message.click_enter_to_rename')"
         placeholder="KeyName">
