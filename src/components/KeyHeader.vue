@@ -168,8 +168,8 @@ export default {
             this.refreshKeyList(this.keyName, 'add');
             this.$bus.$emit('clickedKey', this.client, this.keyName);
           }
-        }).catch((err) => {
-          this.$message.error(`Rename Error: ${err.message}`);
+        }).catch((e) => {
+          this.$message.error(`Rename Error: ${e.message}`);
         });
       };
 
@@ -178,26 +178,20 @@ export default {
         new: this.$util.bufToString(this.keyName),
       });
 
-      // unset or true keeps the typed "y" check. Explicit false uses a normal confirm.
-      if (this.$storage.getSetting('renameKeyTypedConfirm') === false) {
+      if (this.$storage.getSetting('renameTypedConfirm') === false) {
         this.$confirm(confirmMessage, { type: 'warning' })
-          .then(() => {
-            applyRename();
-          })
-          .catch(() => {});
-        return;
+          .then(() => applyRename()).catch(() => {});
       }
+      // typed y to confirm
+      else {
+        const inputTxt = 'y';
+        const placeholder = this.$t('message.flushdb_prompt', { txt: inputTxt });
 
-      const inputTxt = 'y';
-      const placeholder = this.$t('message.flushdb_prompt', { txt: inputTxt });
-
-      // force confirm rename operation
-      this.$prompt(confirmMessage, {
-        inputValidator: value => ((value == inputTxt) ? true : placeholder),
-        inputPlaceholder: placeholder,
-      }).then(() => {
-        applyRename();
-      }).catch(() => {});
+        this.$prompt(confirmMessage, {
+          inputValidator: value => ((value == inputTxt) ? true : placeholder),
+          inputPlaceholder: placeholder,
+        }).then(() => applyRename()).catch(() => {});
+      }
     },
     ttlKey() {
       // -1 persist key
