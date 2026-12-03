@@ -195,6 +195,8 @@ const es = {
     theme_system: 'Sistema',
     theme_light: 'Luz',
     theme_dark: 'Oscuro',
+    rename_typed_confirm: 'Confirmar renombrado',
+    rename_typed_confirm_tip: 'Si está activado, renombrar una clave requiere escribir y.',
   },
 };
 

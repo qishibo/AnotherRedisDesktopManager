@@ -195,6 +195,8 @@ const tr = {
     theme_system: 'Sistem',
     theme_light: 'Işık',
     theme_dark: 'Karanlık',
+    rename_typed_confirm: 'Yeniden adlandırma onayı',
+    rename_typed_confirm_tip: 'Açıkken bir anahtarı yeniden adlandırmak için y yazmak gerekir.',
   },
 };
 

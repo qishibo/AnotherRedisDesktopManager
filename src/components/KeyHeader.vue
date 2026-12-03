@@ -156,19 +156,7 @@ export default {
         return;
       }
 
-      const inputTxt = 'y';
-      const placeholder = this.$t('message.flushdb_prompt', { txt: inputTxt });
-
-      // force confirm rename operation
-      this.$prompt(
-        this.$t('message.confirm_to_rename_key', {
-          old: this.$util.bufToString(this.redisKey),
-          new: this.$util.bufToString(this.keyName),
-        }), {
-          inputValidator: value => ((value == inputTxt) ? true : placeholder),
-          inputPlaceholder: placeholder,
-        }
-      ).then(() => {
+      const applyRename = () => {
         this.client.rename(this.redisKey, this.keyName).then((reply) => {
           if (reply === 'OK') {
             this.$message.success({
@@ -183,7 +171,27 @@ export default {
         }).catch((e) => {
           this.$message.error(`Rename Error: ${e.message}`);
         });
-      }).catch(() => {});
+      };
+
+      const confirmMessage = this.$t('message.confirm_to_rename_key', {
+        old: this.$util.bufToString(this.redisKey),
+        new: this.$util.bufToString(this.keyName),
+      });
+
+      if (this.$storage.getSetting('renameTypedConfirm') === false) {
+        this.$confirm(confirmMessage, { type: 'warning' })
+          .then(() => applyRename()).catch(() => {});
+      }
+      // typed y to confirm
+      else {
+        const inputTxt = 'y';
+        const placeholder = this.$t('message.flushdb_prompt', { txt: inputTxt });
+
+        this.$prompt(confirmMessage, {
+          inputValidator: value => ((value == inputTxt) ? true : placeholder),
+          inputPlaceholder: placeholder,
+        }).then(() => applyRename()).catch(() => {});
+      }
     },
     ttlKey() {
       // -1 persist key

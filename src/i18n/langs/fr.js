@@ -195,6 +195,8 @@ const fr = {
     theme_system: 'Système',
     theme_light: 'Lumière',
     theme_dark: 'Sombre',
+    rename_typed_confirm: 'Confirmer le renommage',
+    rename_typed_confirm_tip: 'Si activé, renommer une clé exige de saisir y.',
   },
 };
 

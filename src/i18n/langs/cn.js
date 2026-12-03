@@ -195,6 +195,8 @@ const cn = {
     theme_system: '跟随系统',
     theme_light: '亮色模式',
     theme_dark: '暗色模式',
+    rename_typed_confirm: '重命名确认',
+    rename_typed_confirm_tip: '开启后，重命名key时需要输入y确认',
   },
 };
 

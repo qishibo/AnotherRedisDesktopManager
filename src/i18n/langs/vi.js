@@ -195,6 +195,8 @@ const vi = {
     theme_system: 'Hệ thống',
     theme_light: 'Sáng',
     theme_dark: 'Tối',
+    rename_typed_confirm: 'Xác nhận đổi tên',
+    rename_typed_confirm_tip: 'Khi bật, đổi tên khóa cần nhập y để xác nhận.',
   },
 };
 

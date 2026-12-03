@@ -195,6 +195,8 @@ const ko = {
     theme_system: '시스템',
     theme_light: '밝은 색',
     theme_dark: '어두운 색',
+    rename_typed_confirm: '이름 변경 확인',
+    rename_typed_confirm_tip: '켜면 키 이름을 바꿀 때 y를 입력해야 확인됩니다.',
   },
 };
 

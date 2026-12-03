@@ -195,6 +195,8 @@ const de = {
     theme_system: 'System',
     theme_light: 'Licht',
     theme_dark: 'Dunkel',
+    rename_typed_confirm: 'Umbenennen bestätigen',
+    rename_typed_confirm_tip: 'Wenn aktiviert, erfordert das Umbenennen eines Schlüssels die Eingabe von y.',
   },
 };
 

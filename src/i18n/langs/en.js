@@ -195,6 +195,8 @@ const en = {
     theme_system: 'System',
     theme_light: 'Light',
     theme_dark: 'Dark',
+    rename_typed_confirm: 'Confirm Rename',
+    rename_typed_confirm_tip: 'When on, renaming a key requires typing y to confirm.',
   },
 };
 

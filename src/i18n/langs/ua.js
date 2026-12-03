@@ -195,6 +195,8 @@ const ua = {
     theme_system: 'Система',
     theme_light: 'Світло',
     theme_dark: 'Темно',
+    rename_typed_confirm: 'Підтвердження перейменування',
+    rename_typed_confirm_tip: 'Якщо увімкнено, для перейменування ключа потрібно ввести y.',
   },
 };
 

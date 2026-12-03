@@ -195,6 +195,8 @@ const tw = {
     theme_system: '跟隨系統',
     theme_light: '亮色模式',
     theme_dark: '暗色模式',
+    rename_typed_confirm: '重命名確認',
+    rename_typed_confirm_tip: '開啟後，重命名key時需輸入y確認',
   },
 };
 

@@ -195,6 +195,8 @@ const ru = {
     theme_system: 'Системы',
     theme_light: 'Свет',
     theme_dark: 'Тёмный',
+    rename_typed_confirm: 'Подтверждение переименования',
+    rename_typed_confirm_tip: 'Если включено, для переименования ключа нужно ввести y.',
   },
 };
 

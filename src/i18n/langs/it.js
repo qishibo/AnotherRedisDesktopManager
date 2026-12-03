@@ -195,6 +195,8 @@ const it = {
     theme_system: 'Sistema',
     theme_light: 'Luce',
     theme_dark: 'Scuro',
+    rename_typed_confirm: 'Conferma rinomina',
+    rename_typed_confirm_tip: 'Se attivo, rinominare una chiave richiede di digitare y.',
   },
 };
 
