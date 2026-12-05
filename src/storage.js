@@ -127,7 +127,29 @@ export default {
     const store = this.getProtobufStore();
     const binding = store.bindings[redisKeyHex];
 
-    return binding ? store.profiles[binding.pid] : null;
+    if (!binding || !store.profiles[binding.pid]) {
+      return null;
+    }
+
+    return {
+      ...store.profiles[binding.pid],
+      selectedType: binding.selectedType || '',
+    };
+  },
+  updateProtobufType(redisKeyHex, selectedType) {
+    if (!redisKeyHex) {
+      return null;
+    }
+
+    const store = this.getProtobufStore();
+    const binding = store.bindings[redisKeyHex];
+    if (!binding) {
+      return null;
+    }
+
+    binding.selectedType = selectedType || '';
+    this.saveProtobufStore(store);
+    return binding.selectedType;
   },
   bindProtobufProfile(redisKeyHex, profile = {}) {
     if (!redisKeyHex || !profile.paths || !profile.paths.length) {
@@ -152,7 +174,10 @@ export default {
       store.profiles[profileId].bookmarks = profile.bookmarks || [];
     }
 
-    store.bindings[redisKeyHex] = { pid: profileId };
+    store.bindings[redisKeyHex] = {
+      pid: profileId,
+      selectedType: profile.selectedType || '',
+    };
     this.saveProtobufStore(store);
 
     return store.profiles[profileId];
