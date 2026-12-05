@@ -131,7 +131,7 @@ export default {
       this.$emit('refreshConnection');
     },
     showEditConnection() {
-      // connection is cloesd, do not display confirm
+      // connection is closed, do not display confirm
       if (!this.client) {
         return this.$refs.editConnectionDialog.show();
       }
