@@ -52,6 +52,7 @@ export default {
       protoRoot: null,
       types: ['Rawproto'],
       selectedType: 'Rawproto',
+      preferredType: '',
     };
   },
   components: { JsonEditor },
@@ -83,6 +84,13 @@ export default {
     },
     keyHex() {
       return this.redisKey.toString('hex');
+    },
+  },
+  watch: {
+    selectedType(selectedType) {
+      if (this.protoRoot) {
+        storage.updateProtobufType(this.keyHex, selectedType);
+      }
     },
   },
   mounted() {
@@ -151,6 +159,7 @@ export default {
         return;
       }
 
+      this.preferredType = profile.selectedType || '';
       this.loadProtoFiles(profile.paths, profile.bookmarks || [], false);
     },
     loadProtoFiles(paths, bookmarks = [], persist = false) {
@@ -178,9 +187,11 @@ export default {
         this.protoRoot = root;
         this.types = ['Rawproto'];
         this.traverseTypes(root);
-        // try to match the best type
+        // restore the type selected for this key, otherwise match the content
         const bestType = this.pickBestType();
-        this.selectedType = bestType || (this.types.length > 1 ? this.types[1] : 'Rawproto');
+        const preferredType = this.types.includes(this.preferredType) ? this.preferredType : '';
+        this.selectedType = preferredType || bestType || (this.types.length > 1 ? this.types[1] : 'Rawproto');
+        this.preferredType = '';
 
         // protobuf decode failed
         if (this.selectedType === 'Rawproto' || this.newContent === DECODE_FAILED) {
@@ -216,6 +227,7 @@ export default {
         name: this.proto.map(p => path.basename(p)).join(', '),
         paths: this.proto,
         bookmarks: this.bookmarks,
+        selectedType: this.selectedType,
       });
     },
     clearBinding() {
