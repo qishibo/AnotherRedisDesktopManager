@@ -337,7 +337,7 @@ export default {
         for (const i in result) {
           // list or dict
           if (typeof result[i] === 'object' && result[i] !== null && !Buffer.isBuffer(result[i])) {
-            // fix ioredis pipline result such as [[null, "v1"], [null, "v2"]]
+            // fix ioredis pipeline result such as [[null, "v1"], [null, "v2"]]
             // null is the result, and v1 is the value
             if (result[i][0] === null) {
               append += this.resolveResult(result[i][1]);
