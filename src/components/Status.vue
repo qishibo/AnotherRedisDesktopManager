@@ -239,10 +239,12 @@ export default {
   },
   methods: {
     initShow() {
+      // set global info dict
+      this.client.ardmInfo = {};
+
       this.client.info().then((reply) => {
         this.connectionStatus = this.initStatus(reply);
-        // set global param
-        this.client.ardmRedisVersion = this.connectionStatus['redis_version'];
+        this.client.ardmInfo = this.connectionStatus;
 
         // init db keys info
         if (this.isCluster) {
@@ -309,7 +311,7 @@ export default {
       for (const i in status) {
         // fix #1101 unexpected db prefix
         // if (i.startsWith('db')) {
-        if (/^db\d+/.test(i)) {
+        if (/^db\d+$/.test(i)) {
           const array = status[i].split(',');
 
           const keys = parseInt(array[0] ? array[0].split('=')[1]: NaN);

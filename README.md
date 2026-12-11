@@ -75,6 +75,7 @@ This project exists thanks to all the people who contribute.
 
 ## Feature Log
 
+- 2026-11-11: SSH agent support && Connection editing UI optimize
 - 2026-08-15: TimeSeries\Vector\ARRAY Support && Test Connection Support
 - 2026-07-29: Connection Group Support!
 - 2025-10-01: Long time no see! New features will coming soon!
@@ -256,6 +257,9 @@ npm run pack:linux
 --ssh-host 192.168.0.110
 --ssh-username root --ssh-password 123
 
+# SSH agent
+--ssh-agent
+
 # SENTINEL
 --sentinel-master-name mymaster
 --sentinel-node-password 123
@@ -284,7 +288,8 @@ npm run pack:linux
 | --ssh-host | SSH host* | --ssh-port | SSH port（default:22）|
 | --ssh-username | Username* | --ssh-password | Password|
 | --ssh-private-key | Path of private key | --ssh-passphrase | Password of private key|
-| --ssh-timeout | SSH timeout(s) | | &nbsp;|
+| --ssh-timeout | SSH timeout(s) | --ssh-agent | Enable SSH agent|
+| --ssh-agent-path | Path of SSH agent socket<br>Default SSH_AUTH_SOCK/Pageant| | &nbsp;|
 
 #### CLUSTER
 

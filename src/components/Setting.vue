@@ -45,7 +45,7 @@
               <span slot="label">
                 {{ $t('message.font_family') }}
                 <el-popover
-                  placement="top-start"
+                  placement="bottom"
                   :title="$t('message.font_faq_title')"
                   trigger="hover">
                   <i slot="reference" class="el-icon-question"></i>
@@ -71,8 +71,8 @@
       </el-card>
 
       <el-card :header="$t('message.common_settings')" class="setting-card">
-        <el-row :gutter="20" justify="space-between" type="flex" class="setting-row">
-          <el-col :sm="12" :lg="12">
+        <el-row :gutter="10" justify="space-between" type="flex" class="setting-row">
+          <el-col :sm="12" :lg="8">
             <!-- keys per loading -->
             <el-form-item>
               <el-input-number
@@ -98,11 +98,26 @@
               </span>
             </el-form-item>
           </el-col>
-          <el-col :sm="12" :lg="12">
+          <el-col :sm="12" :lg="8">
             <!-- export connections -->
             <el-form-item :label="$t('message.config_connections')">
               <el-button icon="el-icon-upload2" @click="exportConnection">{{ $t('message.export') }}</el-button>
               <el-button icon="el-icon-download" @click="showImportDialog">{{ $t('message.import') }}</el-button>
+            </el-form-item>
+          </el-col>
+          <el-col :sm="12" :lg="8">
+            <!-- rename key typed confirm -->
+            <el-form-item>
+              <span slot="label">
+                {{ $t('message.rename_typed_confirm') }}
+                <el-popover
+                  :content="$t('message.rename_typed_confirm_tip')"
+                  placement="top-start"
+                  trigger="hover">
+                  <i slot="reference" class="el-icon-question"></i>
+                </el-popover>
+              </span>
+              <el-switch v-model="form.renameTypedConfirm" @change="changeRenameTypedConfirm"></el-switch>
             </el-form-item>
           </el-col>
         </el-row>
@@ -150,7 +165,7 @@
 
     <div slot="footer" class="dialog-footer">
       <el-button @click="visible = false">{{ $t('el.messagebox.cancel') }}</el-button>
-      <el-button type="primary" @click="saveSettings">{{ $t('el.messagebox.confirm') }}</el-button>
+      <el-button type="primary" @click="saveSettings">{{ $t('message.save') }}</el-button>
     </div>
 
   </el-dialog>
@@ -170,6 +185,7 @@ export default {
         zoomFactor: 1.0,
         keysPageSize: 500,
         showLoadAllKeys: false,
+        renameTypedConfirm: true,
       },
       importConnectionVisible: false,
       connectionFileContent: '',
@@ -212,6 +228,11 @@ export default {
 
       this.visible = false;
       this.$bus.$emit('reloadSettings', Object.assign({}, this.form));
+    },
+    changeRenameTypedConfirm() {
+      const settings = storage.getSetting();
+      settings.renameTypedConfirm = this.form.renameTypedConfirm;
+      storage.saveSettings(settings);
     },
     changeTheme() {
       localStorage.theme = this.themeMode;

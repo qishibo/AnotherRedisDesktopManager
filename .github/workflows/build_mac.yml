@@ -11,8 +11,7 @@ jobs:
 
     env:
       GH_TOKEN: ${{secrets.GH_TOKEN}}
-      CSC_LINK: ${{secrets.CSC_LINK}}
-      CSC_KEY_PASSWORD: ${{secrets.CSC_KEY_PASSWORD}}
+      CSC_KEYCHAIN: signing_temp.keychain
       APPLEID: ${{secrets.APPLEID}}
       APPLEID_PASSWORD: ${{secrets.APPLEID_PASSWORD}}
 
@@ -32,7 +31,7 @@ jobs:
     - run: npm ci
     - run: npm run pack:prepare
     # - run: npm run pack:macm1:publish
-    - run: npm run pack:mac:publish
+    - run: npm run pack:mac:publish -- -c.forceCodeSigning=true
 
     - name: Cleanup keychain
       if: always()
