@@ -49,7 +49,7 @@
       "icon": "icons/icon.png",
       "category": "Utility",
       "target": [
-        "snap"
+        {"target": "snap", "arch": ["x64", "arm64"]}
       ]
     },
     "snap": {
