@@ -4,6 +4,10 @@ on:
   release:
     types: [published]
 
+# electron-builder publishes with the GH_TOKEN secret, the job token only reads
+permissions:
+  contents: read
+
 jobs:
   build:
 
@@ -24,6 +28,8 @@ jobs:
         p12-password: ${{secrets.CSC_KEY_PASSWORD}}
 
     - uses: actions/checkout@v4
+      with:
+        persist-credentials: false
     - name: Use Node.js
       uses: actions/setup-node@v4
       with:

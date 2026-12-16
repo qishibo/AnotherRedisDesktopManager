@@ -11,6 +11,9 @@ on:
           - snap
           - master
 
+permissions:
+  contents: read
+
 jobs:
   build_snap:
 
@@ -22,6 +25,7 @@ jobs:
       uses: actions/checkout@v4
       with:
         ref: ${{ github.event.inputs.select_branch }}
+        persist-credentials: false
 
 
     - name: Use Node.js 16

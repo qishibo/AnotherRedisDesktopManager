@@ -4,6 +4,10 @@ on:
   release:
     types: [published]
 
+# electron-builder publishes with the GH_TOKEN secret, the job token only reads
+permissions:
+  contents: read
+
 jobs:
   build:
 
@@ -15,6 +19,8 @@ jobs:
 
     steps:
     - uses: actions/checkout@v2
+      with:
+        persist-credentials: false
     - name: Use Node.js ${{ matrix.node-version }}
       uses: actions/setup-node@v1
       with:

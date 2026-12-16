@@ -11,6 +11,9 @@ on:
           - appx
           - master
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: windows-latest
@@ -21,6 +24,7 @@ jobs:
         with:
           ref: ${{ github.event.inputs.select_branch }}
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Load MSVC Compiler Env
         uses: ilammy/msvc-dev-cmd@v1
