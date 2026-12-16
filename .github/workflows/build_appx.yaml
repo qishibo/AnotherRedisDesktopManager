@@ -20,17 +20,17 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v4.4.0
         with:
           ref: ${{ github.event.inputs.select_branch }}
           fetch-depth: 0
           persist-credentials: false
 
       - name: Load MSVC Compiler Env
-        uses: ilammy/msvc-dev-cmd@v1
+        uses: ilammy/msvc-dev-cmd@v1.13.0
 
       - name: Setup Node.js 16.x
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v4.4.0
         with:
           node-version: '16.x'
           cache: 'npm'
@@ -58,7 +58,7 @@ jobs:
           npm run pack:appx
 
       - name: Upload Artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v4.6.2
         with:
           name: appx-build-${{ env.VERSION }}
           path: dist/build-apps/*.appx

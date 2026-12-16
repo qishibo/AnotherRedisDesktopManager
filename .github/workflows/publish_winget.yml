@@ -9,7 +9,7 @@ jobs:
   publish:
     runs-on: windows-latest
     steps:
-      - uses: vedantmgoyal9/winget-releaser@main
+      - uses: vedantmgoyal9/winget-releaser@v2
         with:
           identifier: qishibo.AnotherRedisDesktopManager
           installers-regex: '\.exe$' # Only .exe files
