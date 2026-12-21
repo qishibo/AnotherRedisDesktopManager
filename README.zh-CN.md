@@ -196,6 +196,15 @@ npm run pack:linux
 ```
 
 
+### Workflow Actions
+
+The actions used by `.github/workflows` are locked to commits in `.github/workflows/actions.lock`. After adding or changing a `uses:` line, regenerate it with the [actions-lock](https://docs.github.com/en/actions/how-tos/secure-your-work/lock-workflow-dependencies) extension of the GitHub CLI and commit it with the workflow change:
+
+```bash
+gh extension install github/gh-actions-lock
+gh actions-lock
+```
+
 ## 自定义格式化
 
 > 当默认可视化方式不满足需求时，可以使用自定义脚本来格式化你的内容。

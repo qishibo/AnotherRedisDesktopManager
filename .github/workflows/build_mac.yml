@@ -4,6 +4,10 @@ on:
   release:
     types: [published]
 
+# electron-builder publishes with the GH_TOKEN secret, the job token only reads
+permissions:
+  contents: read
+
 jobs:
   build:
 
@@ -17,15 +21,17 @@ jobs:
 
     steps:
     - name: Import signing keychain
-      uses: apple-actions/import-codesign-certs@v2
+      uses: apple-actions/import-codesign-certs@v2.0.0
       with:
         keychain: signing_temp
         p12-file-base64: ${{secrets.CSC_LINK}}
         p12-password: ${{secrets.CSC_KEY_PASSWORD}}
 
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v4.4.0
+      with:
+        persist-credentials: false
     - name: Use Node.js
-      uses: actions/setup-node@v4
+      uses: actions/setup-node@v4.4.0
       with:
         node-version: 16
     - run: npm ci
