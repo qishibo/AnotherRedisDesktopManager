@@ -112,8 +112,17 @@ export function getSSHClientOptions(options, readFile) {
 }
 
 export function connectSSH(config, signal) {
+  if (signal && signal.aborted) {
+    return Promise.reject(new Error('SSH connection cancelled'));
+  }
+
   const client = new ssh2.Client();
   const cancel = () => client.destroy();
+  const cleanup = () => {
+    if (signal) {
+      signal.removeEventListener('abort', cancel);
+    }
+  };
   return new Promise((resolve, reject) => {
     client.once('ready', () => resolve(client));
     client.on('error', (error) => {
@@ -121,14 +130,19 @@ export function connectSSH(config, signal) {
       reject(error);
     });
     client.once('close', () => {
-      if (signal) {
-        signal.removeEventListener('abort', cancel);
-      }
+      cleanup();
       reject(new Error('SSH connection closed'));
     });
-    client.connect(config);
     if (signal) {
       signal.addEventListener('abort', cancel);
+    }
+    try {
+      client.connect(config);
+    } catch (error) {
+      // Invalid keys can throw before ssh2 creates a socket or emits close.
+      cleanup();
+      cancel();
+      reject(error);
     }
   });
 }

@@ -1,6 +1,6 @@
 import { afterEach, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { once } from 'node:events';
+import { getEventListeners, once } from 'node:events';
 import net from 'node:net';
 import tls from 'node:tls';
 import ssh2 from 'ssh2';
@@ -10,7 +10,10 @@ const ssh = { host: '127.0.0.1', username: 'test', password: 'example' };
 let server;
 
 afterEach(() => {
-  server.close();
+  if (server) {
+    server.close();
+    server = null;
+  }
 });
 
 async function listen() {
@@ -44,6 +47,34 @@ test('SSH login tests authenticate without forwarding and close on success and f
   await assert.rejects(testSSH({ ...config, password: 'wrong' }, signal), /authentication/i);
   await failed;
   assert.equal(forwards, 0);
+});
+
+test('an already cancelled SSH test never starts a connection', async (t) => {
+  const controller = new AbortController();
+  controller.abort();
+  const connect = t.mock.method(ssh2.Client.prototype, 'connect', assert.fail);
+  await assert.rejects(testSSH(ssh, controller.signal), /cancelled/);
+  assert.equal(connect.mock.callCount(), 0);
+});
+
+test('cancelling before connect returns stops the SSH handshake', async (t) => {
+  server = net.createServer(socket => socket.resume());
+  const port = await listen();
+  const controller = new AbortController();
+  const { connect } = ssh2.Client.prototype;
+  t.mock.method(ssh2.Client.prototype, 'connect', function start(config) {
+    connect.call(this, config);
+    controller.abort();
+  });
+  const pending = testSSH({ ...ssh, port, readyTimeout: 500 }, controller.signal);
+  await assert.rejects(pending, /connection closed|connection lost before handshake/i);
+});
+
+test('a synchronous SSH configuration error removes the abort listener', async () => {
+  const { signal } = new AbortController();
+  const pending = testSSH({ ...ssh, privateKey: 'invalid key' }, signal);
+  await assert.rejects(pending, /cannot parse privateKey/i);
+  assert.equal(getEventListeners(signal, 'abort').length, 0);
 });
 
 test('a stalled SSH handshake can be cancelled or time out', async () => {
