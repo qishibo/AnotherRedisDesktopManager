@@ -200,6 +200,18 @@ npm run pack:linux
 ```
 
 
+## Shared SSH and TLS/SSL profiles
+
+1. Open **Settings → Shared profiles**, choose **SSH** or **TLS/SSL**, and save a named profile. To reuse an existing connection's settings, select **Save as shared profile** in the relevant tab, then save the connection.
+2. Enable that tab on other Redis connections and select the profile. You can choose SSH and TLS/SSL profiles independently or keep **This connection only**.
+3. **Test SSH** checks SSH authentication. **Test Connection** checks the full path to Redis, including any tunnel, TLS handshake and Redis `PING`.
+
+Saving a new shared SSH password reconnects open connections using that profile. A new session replaces the original only after Redis responds to `PING` and the current database is selected. If a reconnect fails, the existing session stays open if available. A successful switch clears `WATCH` and discards pending CLI transactions. Restart subscriptions and monitors manually. Closed connections use the new password next time.
+
+Other changes apply on reconnect. Unlink all connections before deleting a profile. New TLS configurations verify the server certificate and hostname by default. Existing configurations keep their previous policy.
+
+Local storage and exported `.ano` files can contain passwords and passphrases. Exports include only referenced profiles. Older versions cannot see linked connections in local storage. They import settings per connection and keep their own certificate verification policy. Files re-exported by older versions retain independent settings. Certificate and key files must be accessible locally.
+
 ## Custom Viewer
 
 > When the default viewer does not meet the needs, you can format your content via customize script.
