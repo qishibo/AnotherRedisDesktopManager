@@ -1,5 +1,7 @@
 import { beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
+import Redis from 'ioredis';
+import redisClient from '../src/redisClient';
 import storage from '../src/storage.js';
 import {
   createOptions, activeSSHOptions, getSSHClientOptions, invalidSSHField,
@@ -20,6 +22,19 @@ const ssh = {
   host: '127.0.0.1', port: 22, username: 'test', password: 'example',
 };
 const ssl = { ca: 'ca.pem', cabookmark: 'ca-bookmark', servername: 'redis.test', verifyServer: true };
+
+test('Redis node TLS does not enable TLS on the Sentinel discovery port', async (t) => {
+  t.mock.method(Redis.prototype, 'connect', async () => {});
+  const client = await redisClient.connect({
+    host: 'sentinel.test',
+    port: 26379,
+    sentinelOptions: { masterName: 'main' },
+    sslOptions: { servername: 'redis.test', verifyServer: true },
+  });
+  assert.equal(client.options.sentinelTLS, undefined);
+  assert.equal(client.options.enableTLSForSentinelMode, true);
+  assert.equal(client.options.tls.rejectUnauthorized, true);
+});
 
 test('two connections follow the same SSH profile, with independent TLS settings', () => {
   const login = storage.saveConnectionProfile({ type: 'ssh', name: ' jump ', options: ssh });

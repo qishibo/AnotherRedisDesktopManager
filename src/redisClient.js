@@ -1,4 +1,5 @@
 import { once } from 'events';
+import fs from 'fs';
 import { isIP } from 'net';
 import { checkServerIdentity } from 'tls';
 import Redis from 'ioredis';
@@ -7,8 +8,6 @@ import { remote } from 'electron';
 import { writeCMD } from '@/commands.js';
 import storage from './storage';
 import { connectSSH, getSSHClientOptions, getSSHConnector } from './connectionOptions';
-
-const fs = require('fs');
 
 const { sendCommand } = Redis.prototype;
 
@@ -63,7 +62,7 @@ export default {
         sentinelPassword: config.auth,
         password: sentinelOptions.nodePassword,
         name: sentinelOptions.masterName,
-        sentinelTLS: options.tls,
+        // Apply Redis TLS to data nodes only. Sentinel discovery stays plaintext.
         enableTLSForSentinelMode: !!options.tls,
       });
     }
@@ -102,6 +101,23 @@ export default {
       }
       throw error;
     }
+  },
+
+  createScanStream(getClient, command, key, options) {
+    // Keep the cursor and edited rows. Retry an interrupted page only if the client changed.
+    const scan = (args, done) => {
+      const client = getClient();
+      client[command](args, (error, page) => {
+        if (error && client !== getClient()) {
+          scan(args, done);
+        } else {
+          done(error, page);
+        }
+      });
+    };
+    return new Redis.ScanStream({
+      objectMode: true, key, command, redis: { [command]: scan }, ...options,
+    });
   },
 
   async getSentinelMaster(options, masterName) {

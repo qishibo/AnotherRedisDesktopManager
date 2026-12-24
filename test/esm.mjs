@@ -6,12 +6,13 @@ const src = new URL('../src/', import.meta.url).href;
 export function resolve(name, context, nextResolve) {
   // Test component logic without mounting child views or starting Electron.
   const fromView = context.parentURL && context.parentURL.endsWith('.vue');
-  if (name === '@/redisClient.js' || (fromView && name === '../redisClient')) {
-    return { url: 'data:text/javascript,export default {}', shortCircuit: true };
+  if (name === '@/redisClient.js' || name === '@/storage.js') {
+    return { url: new URL(name.slice(2), src).href, format: 'module', shortCircuit: true };
   }
-  if (fromView && (name.startsWith('@/components/') || name.endsWith('.vue')
-    || name === 'electron' || name === '@/commands')) {
-    const stub = 'export default {}; export const ipcRenderer = {}, allCMD = {};';
+  if ((fromView && (name.startsWith('@/components/') || name.endsWith('.vue')))
+    || ['electron', '@/main.js', '@/commands', '@/commands.js', 'vxe-table'].includes(name)) {
+    const stub = `export default { $bus: { $emit() {} } };
+      export const ipcRenderer = {}, remote = {}, allCMD = {}, writeCMD = {}, VxeTable = {}, VxeColumn = {};`;
     return { url: `data:text/javascript,${stub}`, shortCircuit: true };
   }
   if (name.startsWith('.') && context.parentURL) {

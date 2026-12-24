@@ -44,6 +44,7 @@ export default {
   data() {
     return {
       client: null,
+      openCallbacks: [],
       pingTimer: null,
       pingInterval: 10000, // ms
     };
@@ -82,14 +83,18 @@ export default {
         if (forceOpen) {
           this.initShow();
         }
-      } else if (!this.pending) {
+        if (callback) callback(this.client);
+        return;
+      }
+      if (callback) this.openCallbacks.push(callback);
+      if (!this.pending) {
         const db = parseInt(localStorage.getItem(`lastSelectedDb_${this.config.connectionName}`), 10);
         this.$refs.operateItem.setDb(db > 0 ? db : 0);
         this.$refs.operateItem.searchIcon = 'el-icon-loading';
-        this.connect(callback);
+        this.connect();
       }
     },
-    async connect(callback) {
+    async connect() {
       // Keep the current session alive until its replacement is ready.
       if (this.pending) {
         this.pending.abort();
@@ -144,6 +149,7 @@ export default {
           return;
         }
         if (previous) {
+          client.ardmInfo = previous.ardmInfo || {};
           this.$refs.keyList.resetKeyList();
           this.$bus.$emit('replaceClient', previous, client);
           this.controller.abort();
@@ -155,9 +161,7 @@ export default {
         this.controller = controller;
         this.pending = null;
         this.$nextTick(this.initShow);
-        if (callback) {
-          callback();
-        }
+        this.openCallbacks.splice(0).forEach(open => open(client));
       } catch (error) {
         fail(error);
       } finally {
@@ -176,6 +180,7 @@ export default {
 
       // clear ping interval
       clearInterval(this.pingTimer);
+      this.openCallbacks = [];
 
       // reset operateItem items
       this.$refs.operateItem && this.$refs.operateItem.resetStatus();

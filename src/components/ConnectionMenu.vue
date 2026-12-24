@@ -214,8 +214,8 @@ export default {
         // open Connections.vue menu
         this.$parent.$parent.$parent.$refs.connectionMenu.open(this.config.connectionName);
         // open connection
-        this.$parent.$parent.$parent.openConnection(() => {
-          this.$bus.$emit('openCli', this.client, this.config.connectionName);
+        this.$parent.$parent.$parent.openConnection((client) => {
+          this.$bus.$emit('openCli', client, this.config.connectionName);
         });
       } else {
         this.$bus.$emit('openCli', this.client, this.config.connectionName);
