@@ -269,11 +269,9 @@ export default {
         return false;
       }
 
-      for (const i in this.keyList) {
-        if (this.keyList[i].equals(key)) {
-          this.keyList.splice(i, 1);
-          break;
-        }
+      const index = this.keyList.findIndex(item => item.equals(key));
+      if (index > -1) {
+        this.keyList.splice(index, 1);
       }
     },
     addKeyToKeyList(key) {
@@ -281,11 +279,9 @@ export default {
         return false;
       }
 
-      for (const i in this.keyList) {
-        if (this.keyList[i].equals(key)) {
-          // exists already
-          return;
-        }
+      if (this.keyList.some(item => item.equals(key))) {
+        // exists already
+        return;
       }
 
       this.keyList.push(key);

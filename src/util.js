@@ -244,7 +244,8 @@ export default {
     });
   },
   keysToTree(keys, separator = ':', openStatus = {}, forceCut = 20000) {
-    const tree = {};
+    // use Object.create(null) instead of {} to avoid proto polluting
+    const tree = Object.create(null);
     keys.forEach((key) => {
       let currentNode = tree;
       const keyStr = this.bufToString(key);
@@ -261,7 +262,7 @@ export default {
         }
         // folder node
         else {
-          (currentNode[value] === undefined) && (currentNode[value] = {});
+          (currentNode[value] === undefined) && (currentNode[value] = Object.create(null));
         }
 
         currentNode = currentNode[value];
