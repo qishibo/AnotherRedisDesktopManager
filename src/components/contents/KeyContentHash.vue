@@ -99,6 +99,7 @@ import FormatViewer from '@/components/FormatViewer';
 import InputBinary from '@/components/InputBinary';
 import { VxeTable, VxeColumn } from 'vxe-table';
 import versionCompare from 'node-version-compare';
+import redisClient from '../../redisClient';
 
 export default {
   data() {
@@ -193,9 +194,8 @@ export default {
       const scanOption = { match: this.getScanMatch(), count: this.pageSize };
       scanOption.match != '*' && (scanOption.count = this.searchPageSize);
 
-      this.scanStream = this.client.hscanBufferStream(
-        this.redisKey,
-        scanOption,
+      this.scanStream = redisClient.createScanStream(
+        () => this.client, 'hscanBuffer', this.redisKey, scanOption,
       );
 
       this.scanStream.on('data', (reply) => {

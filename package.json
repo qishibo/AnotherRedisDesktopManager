@@ -7,6 +7,7 @@
   "scripts": {
     "dev": "webpack serve --mode development --progress --config build/webpack.dev.conf.js",
     "start": "npm run dev",
+    "test": "node --loader ./test/esm.mjs --test test/connectionProfiles.test.mjs test/ssh.test.mjs test/reconnect.test.mjs",
     "build": "node build/build.js",
     "electron": "cross-env ARDM_ENV=development electron pack/electron",
     "lint": "eslint --ext js,vue src --fix",
@@ -44,7 +45,7 @@
     "pickleparser": "^0.2.1",
     "protobufjs": "^6.11.4",
     "sortablejs": "^1.14.0",
-    "tunnel-ssh": "^5.1.2",
+    "ssh2": "^1.15.0",
     "vue": "^2.6.11",
     "vue-i18n": "^8.7.0",
     "vxe-table": "^3.9.0-rc.23"

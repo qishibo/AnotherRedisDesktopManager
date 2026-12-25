@@ -58,7 +58,8 @@
       </el-dropdown-menu>
     </el-dropdown>
   </div>
-  <div :title="connectionTitle()" class="connection-name">{{config.connectionName}}
+  <div class="connection-name" @mouseenter="$event.currentTarget.title = connectionTitle()">
+    {{ config.connectionName }}
     <!-- <i v-if="client" style="position: absolute; left: 2px; bottom: 5px; width: 8px; height: 8px; border-radius: 4px; background-color: green;"></i> -->
   </div>
 
@@ -73,7 +74,7 @@
 </template>
 
 <script type="text/javascript">
-import storage from '@/storage.js';
+import storage, { profileTypes } from '@/storage.js';
 import { remote } from 'electron';
 import NewConnectionDialog from '@/components/NewConnectionDialog';
 import splitargs from '@qii404/redis-splitargs';
@@ -107,6 +108,17 @@ export default {
 
       if (config.connectionReadOnly) {
         lines.push(`${sep}\nREADONLY`);
+      }
+      if (config.sshProfileId || config.sslProfileId) {
+        const profiles = storage.getConnectionProfiles();
+        profileTypes.forEach((type) => {
+          const id = config[`${type}ProfileId`];
+          if (id) {
+            const profile = profiles.find(item => item.type === type && item.id === id);
+            const name = profile ? profile.name : this.$t('message.profile_missing');
+            lines.push(`${sep}\n${type.toUpperCase()}: ${name}`);
+          }
+        });
       }
       if (config.sshOptions) {
         lines.push(`${sep}\nSSH:`);
@@ -202,8 +214,8 @@ export default {
         // open Connections.vue menu
         this.$parent.$parent.$parent.$refs.connectionMenu.open(this.config.connectionName);
         // open connection
-        this.$parent.$parent.$parent.openConnection(() => {
-          this.$bus.$emit('openCli', this.client, this.config.connectionName);
+        this.$parent.$parent.$parent.openConnection((client) => {
+          this.$bus.$emit('openCli', client, this.config.connectionName);
         });
       } else {
         this.$bus.$emit('openCli', this.client, this.config.connectionName);

@@ -90,6 +90,15 @@ export default {
       this.removeTab(this.selectedTabName);
     });
 
+    // Keep open tabs and unsaved edits when a shared SSH password changes.
+    this.$bus.$on('replaceClient', (previous, client) => {
+      this.tabs.forEach((tab) => {
+        if (tab.client === previous) {
+          Object.assign(tab, { client });
+        }
+      });
+    });
+
     // remove all tab
     this.$bus.$on('removeAllTab', (connectionName) => {
       // close all tabs

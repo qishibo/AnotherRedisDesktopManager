@@ -49,6 +49,15 @@ export default {
   },
   props: ['client', 'hotKeyScope'],
   components: { CliContent },
+  watch: {
+    client() {
+      this.resetTransaction();
+      this.stopMonitor();
+      this.subscribeMode = false;
+      this.anoClient.disconnect();
+      this.initShow(false);
+    },
+  },
   computed: {
     paramsTrim() {
       return this.params.replace(/^\s+|\s+$/g, '');
@@ -88,25 +97,43 @@ export default {
     });
   },
   methods: {
-    initShow() {
+    resetTransaction() {
+      // WATCH belongs to the old socket. Never send its queued writes on a new one.
+      if (this.multiQueue || this.watching) {
+        this.multiQueue = null;
+        this.watching = false;
+        this.scrollToBottom('(error) Connection changed. WATCH cleared and transaction discarded.');
+      }
+    },
+    initShow(focus = true) {
       if (!this.client) {
         return;
       }
 
       // copy to another client
-      this.anoClient = this.client.duplicate();
+      const client = this.client.duplicate();
+      this.anoClient = client;
+      client.on('close', () => {
+        if (this.anoClient === client) {
+          this.resetTransaction();
+        }
+      });
       // bind subscribe messages
       this.bindSubscribeMessage();
       this.scrollToBottom('> connecting......');
 
-      this.anoClient.on('ready', () => {
-        !this.anoClient.cliInited && this.initCliContent();
-        this.anoClient.cliInited = true;
+      client.on('ready', () => {
+        if (this.anoClient === client && !client.cliInited) {
+          this.initCliContent();
+          client.cliInited = true;
+        }
       });
 
-      this.$nextTick(() => {
-        this.$refs.cliParams.focus();
-      });
+      if (focus) {
+        this.$nextTick(() => {
+          this.$refs.cliParams.focus();
+        });
+      }
     },
     initCliContent() {
       this.scrollToBottom(`> ${this.anoClient.options.connectionName} connected!`);
@@ -232,6 +259,7 @@ export default {
           return this.scrollToBottom('(error) ERR EXEC without MULTI');
         }
 
+        this.watching = false;
         this.anoClient.multi(this.multiQueue).execBuffer((err, reply) => {
           if (err) {
             this.content.push(`${err}`);
@@ -271,21 +299,29 @@ export default {
       }
 
       // normal command
-      const promise = this.anoClient.callBuffer(paramsArr[0], paramsArr.slice(1));
+      const client = this.anoClient;
+      const promise = client.callBuffer(paramsArr[0], paramsArr.slice(1));
 
       // normal command promise
       promise.then((reply) => {
         this.content.push(this.resolveResult(reply).trim());
-        this.execFinished(paramsArr);
+        if (this.anoClient === client) {
+          this.execFinished(paramsArr);
+        }
         this.scrollToBottom();
       }).catch((err) => {
-        this.multiQueue = null;
+        if (this.anoClient === client) {
+          this.multiQueue = null;
+        }
         this.scrollToBottom(err.message);
       });
     },
     execFinished(params) {
       const operate = params[0].toLowerCase();
 
+      if (operate === 'watch' || operate === 'unwatch') {
+        this.watching = operate === 'watch';
+      }
       if (operate === 'select' && !isNaN(params[1])) {
         this.$bus.$emit('changeDb', this.anoClient, params[1]);
       }

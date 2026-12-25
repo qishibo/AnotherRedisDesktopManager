@@ -88,6 +88,7 @@
 <script>
 import FormatViewer from '@/components/FormatViewer';
 import { VxeTable, VxeColumn } from 'vxe-table';
+import redisClient from '../../redisClient';
 
 export default {
   data() {
@@ -189,9 +190,8 @@ export default {
       const scanOption = { match: this.getScanMatch(), count: this.pageSize };
       scanOption.match != '*' && (scanOption.count = this.searchPageSize);
 
-      this.scanStream = this.client.zscanBufferStream(
-        this.redisKey,
-        scanOption,
+      this.scanStream = redisClient.createScanStream(
+        () => this.client, 'zscanBuffer', this.redisKey, scanOption,
       );
 
       this.scanStream.on('data', (reply) => {
