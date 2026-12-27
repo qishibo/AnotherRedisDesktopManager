@@ -226,30 +226,39 @@ export default {
     },
     changeDb(dbIndex = false) {
       if (dbIndex !== false) {
-        this.selectedDbIndex = parseInt(dbIndex);
+        this.selectedDbIndex = parseInt(dbIndex, 10);
       }
 
-      this.client.select(this.selectedDbIndex)
+      const { client, selectedDbIndex: db } = this;
+      client.select(db)
         .then(() => {
-        // clear the search input
+          if (client !== this.client) {
+            return;
+          }
+          client.options.db = db;
+          if (db !== this.selectedDbIndex) {
+            return;
+          }
+          // clear the search input
           this.searchMatch = '';
           this.$parent.$parent.$parent.$refs.keyList.refreshKeyList();
           const dbKey = this.$storage.getStorageKeyByName('last_db', this.config.connectionName);
           // store the last selected db
-          localStorage.setItem(dbKey, this.selectedDbIndex);
+          localStorage.setItem(dbKey, db);
           // tell cli to change db
-          this.client.options.db = this.selectedDbIndex;
-          this.$bus.$emit('changeDb', this.client, this.selectedDbIndex);
+          this.$bus.$emit('changeDb', client, db);
         })
       // select is not allowed in cluster mode
         .catch((e) => {
+          if (client !== this.client || db !== this.selectedDbIndex) {
+            return;
+          }
           this.$message.error({
             message: e.message,
             duration: 3000,
           });
 
-          // reset to db0
-          this.selectedDbIndex = 0;
+          this.selectedDbIndex = client.options.db || 0;
         });
     },
     customDbName(db) {

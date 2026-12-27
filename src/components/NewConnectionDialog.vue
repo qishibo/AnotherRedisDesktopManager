@@ -1,5 +1,8 @@
 <template>
-  <el-dialog :title="dialogTitle" :visible.sync="dialogVisible" :append-to-body='true' :close-on-click-modal='false' class='new-connection-dailog' width='90%'>
+  <el-dialog
+    :title="dialogTitle" :visible.sync="dialogVisible"
+    append-to-body :close-on-click-modal="false"
+    class="new-connection-dailog" width="90%" top="6vh">
     <el-tabs v-model="activeTab" class="connection-tabs">
       <!-- General tab -->
       <el-tab-pane :label="$t('message.common_settings')" name="general">
@@ -94,155 +97,52 @@
         </el-form>
       </el-tab-pane>
 
-      <!-- SSH tab -->
-      <el-tab-pane name="ssh">
+      <!-- Independent SSH and TLS/SSL profiles -->
+      <el-tab-pane v-for="type in profileTypes" :key="type" :name="type">
         <span slot="label" class="connection-tab-label">
-          SSH
-          <sup v-if="sshOptionsShow" class="tab-configured-mark">●</sup>
+          {{ type === 'ssh' ? 'SSH' : 'TLS/SSL' }}
+          <sup v-if="enabled[type]" class="tab-configured-mark">●</sup>
         </span>
 
         <div class="tab-enable-row">
           <span class="tab-enable-label">{{ $t('message.connection_enable') }}</span>
-          <el-switch v-model="sshOptionsShow"></el-switch>
-        </div>
-
-        <el-form v-if="sshOptionsShow" label-position='top' label-width="90px">
-          <!-- host and port -->
-          <el-row :gutter=20>
-            <el-col :span=12>
-              <el-form-item :label="$t('message.host')" required>
-                <el-input v-model="connection.sshOptions.host"></el-input>
-              </el-form-item>
-            </el-col>
-
-            <el-col :span=12>
-              <el-form-item :label="$t('message.port')" required>
-                <el-input type='number' v-model="connection.sshOptions.port"></el-input>
-              </el-form-item>
-            </el-col>
-          </el-row>
-
-          <!-- username and timeout -->
-          <el-row :gutter=20>
-            <el-col :span=12>
-              <el-form-item :label="$t('message.username')" required>
-                <el-input v-model="connection.sshOptions.username"></el-input>
-              </el-form-item>
-            </el-col>
-
-            <el-col :span=12>
-              <el-form-item :label="$t('message.timeout')">
-                <el-input type='number' v-model="connection.sshOptions.timeout" placeholder='SSH Timeout (Seconds)'></el-input>
-              </el-form-item>
-            </el-col>
-          </el-row>
-
-          <!-- auth methods -->
-          <div class="ssh-auth-section">
-            <el-form-item :label="$t('message.ssh_auth')">
-              <el-radio-group v-model="connection.sshOptions.authType" class="ssh-auth-type">
-                <el-radio label="privatekey">{{ $t('message.private_key') }}</el-radio>
-                <el-radio label="password">{{ $t('message.password') }}</el-radio>
-                <el-radio label="agent">{{ $t('message.ssh_agent') }}</el-radio>
-              </el-radio-group>
-            </el-form-item>
-
-            <el-row :gutter=20>
-              <!-- ssh agent -->
-              <el-col v-if="connection.sshOptions.authType === 'agent'" :span=12>
-                <el-form-item :label="$t('message.ssh_agent_path')">
-                  <el-input
-                    v-model="connection.sshOptions.agentPath"
-                    :placeholder="$t('message.ssh_agent_path_placeholder')">
-                  </el-input>
-                </el-form-item>
-              </el-col>
-              <!-- private key -->
-              <template v-else-if="connection.sshOptions.authType === 'privatekey'">
-                <el-col :span=12>
-                  <el-form-item :label="$t('message.private_key')">
-                    <FileInput
-                      :file.sync='connection.sshOptions.privatekey'
-                      :bookmark.sync='connection.sshOptions.privatekeybookmark'
-                      placeholder='SSH Private Key'>
-                    </FileInput>
-                  </el-form-item>
-                </el-col>
-
-                <el-col :span=12>
-                  <el-form-item label="Passphrase">
-                    <InputPassword v-model="connection.sshOptions.passphrase" placeholder='Passphrase for Private Key'></InputPassword>
-                  </el-form-item>
-                </el-col>
-              </template>
-              <!-- password -->
-              <el-col v-else :span=12>
-                <el-form-item :label="$t('message.password')">
-                  <InputPassword v-model="connection.sshOptions.password" placeholder="SSH Password"></InputPassword>
-                </el-form-item>
-              </el-col>
-            </el-row>
+          <el-switch v-model="enabled[type]"></el-switch>
+          <div v-if="dialogVisible && enabled[type]" class="profile-toolbar">
+            <el-select
+              v-model="connection[type + 'ProfileId']"
+              :placeholder="$t('message.profile_local')" filterable>
+              <el-option value="" :label="$t('message.profile_local')"></el-option>
+              <el-option
+                v-for="profile in profiles.filter(item => item.type === type)"
+                :key="profile.id" :value="profile.id" :label="profile.name">
+              </el-option>
+            </el-select>
+            <el-button icon="el-icon-edit" @click="openProfiles(type)">
+              {{ $t(selectedProfile(type) ? 'message.profile_edit' : 'message.profile_save_as') }}
+            </el-button>
+            <SSHTestButton
+              v-if="type === 'ssh' && activeOptions(type)" :options="activeOptions(type)" />
           </div>
-        </el-form>
-      </el-tab-pane>
-
-      <!-- SSL tab -->
-      <el-tab-pane name="ssl">
-        <span slot="label" class="connection-tab-label">
-          TLS/SSL
-          <sup v-if="sslOptionsShow" class="tab-configured-mark">●</sup>
-        </span>
-
-        <div class="tab-enable-row">
-          <span class="tab-enable-label">{{ $t('message.connection_enable') }}</span>
-          <el-switch v-model="sslOptionsShow"></el-switch>
         </div>
 
-        <p class="tab-faq">{{ $t('message.ssl_faq') }}</p>
-
-        <el-form v-if="sslOptionsShow" label-position='top' label-width="90px">
-          <!-- private key and cert -->
-          <el-row :gutter=20>
-            <el-col :span=12>
-              <el-form-item :label="$t('message.private_key')">
-                <FileInput
-                  :file.sync='connection.sslOptions.key'
-                  :bookmark.sync='connection.sslOptions.keybookmark'
-                  placeholder='Private Key Pem (key)'>
-                </FileInput>
-              </el-form-item>
-            </el-col>
-
-            <el-col :span=12>
-              <el-form-item :label="$t('message.public_key')">
-                <FileInput
-                  :file.sync='connection.sslOptions.cert'
-                  :bookmark.sync='connection.sslOptions.certbookmark'
-                  placeholder='Public Key Pem (cert)'>
-                </FileInput>
-              </el-form-item>
-            </el-col>
-          </el-row>
-
-          <!-- ca and sni -->
-          <el-row :gutter=20>
-            <el-col :span=12>
-              <el-form-item :label="$t('message.authority')">
-                <FileInput
-                  :file.sync='connection.sslOptions.ca'
-                  :bookmark.sync='connection.sslOptions.cabookmark'
-                  placeholder='Certificate Authority (CA)'>
-                </FileInput>
-              </el-form-item>
-            </el-col>
-
-            <el-col :span=12>
-              <el-form-item label="SNI">
-                <el-input v-model="connection.sslOptions.servername" placeholder='SNI Servername'></el-input>
-              </el-form-item>
-            </el-col>
-          </el-row>
-        </el-form>
+        <template v-if="dialogVisible && enabled[type]">
+          <template v-if="connection[type + 'ProfileId']">
+            <p v-if="!selectedProfile(type)" class="tab-conflict-hint">
+              {{ $t('message.profile_missing') }}
+            </p>
+            <dl v-else class="profile-summary">
+              <template v-for="row in profileSummary(type)">
+                <dt :key="row[0]">{{ row[0] }}</dt>
+                <dd :key="row[0] + '-value'">{{ row[1] || '—' }}</dd>
+              </template>
+            </dl>
+          </template>
+          <template v-else>
+            <p v-if="type === 'ssl'" class="tab-faq">{{ $t('message.ssl_faq') }}</p>
+            <ConnectionProfileForm :type="type" :options="activeOptions(type)" />
+          </template>
+        </template>
+        <p v-else-if="type === 'ssl'" class="tab-faq">{{ $t('message.ssl_faq') }}</p>
       </el-tab-pane>
 
       <!-- Cluster tab -->
@@ -300,9 +200,12 @@
       </el-tab-pane>
     </el-tabs>
 
+    <ConnectionProfileDialog
+      v-if="dialogVisible" ref="profiles" @saved="selectProfile" @deleted="profileDeleted" />
+
     <!-- footer operate btn -->
     <div slot="footer" class="dialog-footer">
-      <el-button :loading="testing" @click="testConnection">{{ $t('message.test_connection') }}</el-button>
+      <el-button :loading="!!testController" @click="testConnection">{{ $t('message.test_connection') }}</el-button>
       <el-button @click="dialogVisible = false">{{ $t('el.messagebox.cancel') }}</el-button>
       <el-button type="primary" @click="editConnection">{{ $t('el.messagebox.confirm') }}</el-button>
     </div>
@@ -311,62 +214,63 @@
 </template>
 
 <script type="text/javascript">
-import storage from '@/storage';
-import redisClient from '@/redisClient.js';
-import FileInput from '@/components/FileInput';
-import InputPassword from '@/components/InputPassword';
-import MarkColorSelect from '@/components/MarkColorSelect';
-import GroupSelect from '@/components/GroupSelect';
+import storage, { profileTypes } from '../storage';
+import {
+  createOptions, getSSHAuthType, activeSSHOptions, invalidSSHField,
+} from '../connectionOptions';
+import redisClient from '../redisClient';
+import ConnectionProfileForm from './ConnectionProfileForm.vue';
+import ConnectionProfileDialog from './ConnectionProfileDialog.vue';
+import SSHTestButton from './SSHTestButton.vue';
+import InputPassword from './InputPassword.vue';
+import MarkColorSelect from './MarkColorSelect.vue';
+import GroupSelect from './GroupSelect.vue';
+
+function connectionDraft(config = {}) {
+  return {
+    host: '',
+    port: '',
+    auth: '',
+    username: '',
+    name: '',
+    separator: ':',
+    cluster: false,
+    connectionReadOnly: false,
+    groupId: null,
+    color: '',
+    sshProfileId: '',
+    sslProfileId: '',
+    ...config,
+    sshOptions: createOptions('ssh', config.sshOptions),
+    sslOptions: createOptions('ssl', config.sslOptions),
+    sentinelOptions: { masterName: 'mymaster', nodePassword: '', ...config.sentinelOptions },
+  };
+}
 
 export default {
   data() {
     return {
       dialogVisible: false,
-      testing: false,
-      connection: {
-        host: '',
-        port: '',
-        auth: '',
-        username: '',
-        name: '',
-        separator: ':',
-        cluster: false,
-        connectionReadOnly: false,
-        groupId: null,
-        color: '',
-        sshOptions: {
-          host: '',
-          port: 22,
-          username: '',
-          password: '',
-          privatekey: '',
-          passphrase: '',
-          timeout: 30,
-          authType: 'privatekey', // privatekey password agent
-          agentPath: '',
-        },
-        sslOptions: {
-          key: '',
-          cert: '',
-          ca: '',
-          servername: '',
-        },
-        sentinelOptions: {
-          masterName: 'mymaster',
-          nodePassword: '',
-        },
-      },
-      connectionEmpty: {},
+      testController: null,
+      connection: connectionDraft(),
       activeTab: 'general',
-      sshOptionsShow: false,
-      sslOptionsShow: false,
+      enabled: { ssh: false, ssl: false },
+      profileTypes,
+      profiles: [],
       sentinelOptionsShow: false,
     };
   },
-  components: { FileInput, InputPassword, MarkColorSelect, GroupSelect },
+  components: {
+    ConnectionProfileForm,
+    ConnectionProfileDialog,
+    SSHTestButton,
+    InputPassword,
+    MarkColorSelect,
+    GroupSelect,
+  },
   props: {
     config: {
-      default: _ => ({}),
+      default: () => ({}),
     },
     editMode: {
       default: false,
@@ -379,9 +283,15 @@ export default {
     },
   },
   watch: {
+    connection: { deep: true, handler: 'cancelTest' },
+    enabled: { deep: true, handler: 'cancelTest' },
+    sentinelOptionsShow: 'cancelTest',
+    // Saving a shared profile reloads its options without changing the selected ID.
+    profiles: 'cancelTest',
     dialogVisible(visible) {
       if (!visible) {
-        this.finishTest();
+        this.cancelTest();
+        this.profiles = [];
       }
     },
   },
@@ -389,61 +299,91 @@ export default {
     show() {
       this.dialogVisible = true;
       this.activeTab = 'general';
-      this.resetFields();
+      const config = this.editMode ? this.config : {};
+      this.connection = connectionDraft(config);
+      this.profiles = storage.getConnectionProfiles();
+      profileTypes.forEach((type) => {
+        this.enabled[type] = !!(config[`${type}Options`] || config[`${type}ProfileId`]);
+      });
+      this.sentinelOptionsShow = !!config.sentinelOptions;
     },
-    resetFields() {
-      this.sshOptionsShow = !!this.config.sshOptions;
-      this.sslOptionsShow = !!this.config.sslOptions;
-      this.sentinelOptionsShow = !!this.config.sentinelOptions;
-
-      // recovery connection before edit
-      this.connection = this.mergeConfig(this.editMode ? this.config : null);
+    selectedProfile(type) {
+      const id = this.connection[`${type}ProfileId`];
+      return this.profiles.find(profile => profile.type === type && profile.id === id);
     },
-    mergeConfig(config) {
-      const result = JSON.parse(JSON.stringify(this.connectionEmpty));
-      const override = config || {};
-
-      // add authType to old config
-      if (override.sshOptions && !override.sshOptions.authType) {
-        override.sshOptions.authType = redisClient.getSSHAuthType(override.sshOptions);
+    activeOptions(type) {
+      if (!this.connection[`${type}ProfileId`]) {
+        return this.connection[`${type}Options`];
       }
-
-      for (const key in override) {
-        const val = override[key];
-        // dict, ['sshOptions', 'sslOptions', 'sentinelOptions']
-        if (val && typeof val === 'object' && !Array.isArray(val)) {
-          result[key] = Object.assign({}, result[key], val);
-        } else { // str/int/bool
-          result[key] = val;
-        }
+      const profile = this.selectedProfile(type);
+      return profile && profile.options;
+    },
+    profileSummary(type) {
+      const options = this.activeOptions(type);
+      if (type === 'ssh') {
+        const auth = { privatekey: 'private_key', password: 'password', agent: 'ssh_agent' };
+        return [
+          ['SSH', `${options.username}@${options.host}:${options.port}`],
+          [this.$t('message.ssh_auth'), this.$t(`message.${auth[getSSHAuthType(options)]}`)],
+          [this.$t('message.timeout'), `${options.timeout || 30} s`],
+        ];
       }
-
-      return result;
+      return [
+        [this.$t('message.ca_certificate'), options.ca],
+        [this.$t('message.client_certificate'), options.cert],
+        ['SNI', options.servername],
+        [this.$t('message.verify_tls_server'), options.verifyServer ? '✓' : '✕'],
+      ];
+    },
+    openProfiles(type) {
+      this.$refs.profiles.show(type, this.selectedProfile(type), this.connection[`${type}Options`]);
+    },
+    selectProfile(profile) {
+      this.profiles = storage.getConnectionProfiles();
+      this.connection[`${profile.type}ProfileId`] = profile.id;
+    },
+    profileDeleted(profile) {
+      this.profiles = storage.getConnectionProfiles();
+      if (this.connection[`${profile.type}ProfileId`] === profile.id) {
+        this.connection[`${profile.type}ProfileId`] = '';
+      }
     },
     getConnectionConfig() {
-      const config = JSON.parse(JSON.stringify(this.connection));
+      const config = { ...this.connection };
+      config.host = config.host || '127.0.0.1';
+      config.port = config.port || 6379;
 
-      !config.host && (config.host = '127.0.0.1');
-      !config.port && (config.port = 6379);
-
-      // ssh check
-      if (!this.sshOptionsShow) {
-        delete config.sshOptions;
-      } else if (!config.sshOptions.host) {
-        this.$message.error(this.$t('message.field_required', {field: this.$t('message.host')}));
-        this.activeTab = 'ssh';
+      const missing = profileTypes.find(type => this.enabled[type]
+        && config[`${type}ProfileId`] && !this.selectedProfile(type));
+      if (missing) {
+        this.activeTab = missing;
+        this.$message.error(this.$t('message.profile_missing'));
         return false;
       }
-      // ssl check
-      if (!this.sslOptionsShow) {
-        delete config.sslOptions;
+      profileTypes.forEach((type) => {
+        const id = `${type}ProfileId`;
+        if (!this.enabled[type] || config[id]) {
+          delete config[`${type}Options`];
+        }
+        if (!this.enabled[type] || !config[id]) {
+          delete config[id];
+        }
+      });
+      if (config.sshOptions) {
+        const field = invalidSSHField(config.sshOptions);
+        if (field) {
+          this.$message.error(this.$t('message.invalid_ssh_field', { field: this.$t(`message.${field}`) }));
+          this.activeTab = 'ssh';
+          return false;
+        }
+        config.sshOptions = activeSSHOptions(config.sshOptions);
       }
       // sentinel check
       if (!this.sentinelOptionsShow) {
         delete config.sentinelOptions;
       } else if (!config.sentinelOptions.masterName) {
         this.$message.error(this.$t('message.field_required',
-          {field: this.$t('message.master_group_name')}));
+          { field: this.$t('message.master_group_name') }));
         this.activeTab = 'sentinel';
         return false;
       }
@@ -462,93 +402,52 @@ export default {
       this.dialogVisible = false;
       this.$emit('editConnectionFinished', config);
     },
-    cleanupTestClient() {
-      if (!this.testClient) {
-        return;
-      }
-      try {
-        this.testClient.removeAllListeners();
-        // Prevent unhandled error after disconnect (TLS etc.)
-        this.testClient.on('error', () => {});
-        this.testClient.disconnect(false);
-      } catch (e) {}
-      this.testClient = null;
-    },
-    // ok: true / false; omit ok for cancel (cleanup only, no toast)
-    finishTest(ok, message) {
-      if (!this.testing) {
-        return;
-      }
-      this.testing = false;
-
-      clearTimeout(this.testTimer);
-      this.cleanupTestClient();
-
-      // except ok == null
-      if (ok === true) {
-        this.$message.success(this.$t('message.test_connection_success'));
-      } else if (ok === false) {
-        this.$message.error(message || this.$t('message.test_connection_failed'));
+    cancelTest() {
+      if (this.testController) {
+        clearTimeout(this.testTimer);
+        this.testController.abort();
+        this.testController = null;
       }
     },
-    testConnection() {
-      if (this.testing) {
-        return;
-      }
-
+    async testConnection() {
       const config = this.getConnectionConfig();
-      if (!config) {
+      if (!config || this.testController) {
         return;
       }
 
-      this.testing = true;
-      this.testClient = null;
-
-      // show timeout message after N seconds
+      const controller = new AbortController();
+      const { signal } = controller;
+      this.testController = controller;
+      const fail = (error) => {
+        if (!signal.aborted) {
+          this.cancelTest();
+          this.$message.error(error.message || this.$t('message.test_connection_failed'));
+        }
+      };
       this.testTimer = setTimeout(() => {
-        this.finishTest(false, this.$t('message.test_connection_timeout'));
+        fail(new Error(this.$t('message.test_connection_timeout')));
       }, 5000);
 
-      const clientPromise = config.sshOptions
-        ? redisClient.createSSHConnection(
-          config.sshOptions, config.host, config.port, config.auth, config,
-        )
-        : redisClient.createConnection(
-          config.host, config.port, config.auth, config,
-        );
-
-      clientPromise.then((client) => {
-        this.testClient = client;
-        client.options.retryStrategy = () => false;
-
-        // Already finished (timeout/cancel) while creating connection.
-        if (!this.testing) {
-          return this.cleanupTestClient();
+      try {
+        const client = await redisClient.connect(config, signal);
+        if (signal.aborted) {
+          client.disconnect();
+          return;
         }
-
-        client.on('error', (e) => {
-          this.finishTest(false, e.message);
-        });
-
-        client.once('ready', () => {
-          client.ping().then(() => {
-            this.finishTest(true);
-          }).catch((e) => {
-            this.finishTest(false, e.message);
-          });
-        });
-      }).catch((e) => {
-        this.finishTest(false, e.message);
-      });
+        signal.addEventListener('abort', () => client.disconnect());
+        client.on('error', fail);
+        await client.ping();
+        if (!signal.aborted) {
+          this.cancelTest();
+          this.$message.success(this.$t('message.test_connection_success'));
+        }
+      } catch (error) {
+        fail(error);
+      }
     },
   },
   beforeDestroy() {
-    this.finishTest();
-  },
-  mounted() {
-    // back up the empty connection
-    this.connectionEmpty = JSON.parse(JSON.stringify(this.connection));
-    delete this.connection.connectionName;
+    this.cancelTest();
   },
 };
 </script>
@@ -557,6 +456,10 @@ export default {
   /* dialog */
   .new-connection-dailog .el-dialog {
     max-width: 900px;
+  }
+  .new-connection-dailog .el-dialog__body {
+    padding-top: 12px;
+    padding-bottom: 12px;
   }
   .new-connection-dailog .connection-tabs {
     min-height: 300px;
@@ -596,23 +499,33 @@ export default {
     font-size: 13px;
   }
 
-  /* ssh tab */
-  .new-connection-dailog .ssh-auth-section {
-    margin-top: 4px;
-    padding-top: 12px;
-    border-top: 1px dashed #dcdfe6;
+  .new-connection-dailog .profile-toolbar {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    flex: 1;
+    gap: 10px;
+    margin-left: 18px;
   }
-  .dark-mode .new-connection-dailog .ssh-auth-section {
-    border-top-color: #416586;
+  .new-connection-dailog .profile-toolbar .el-select {
+    min-width: 180px;
+    flex: 1;
   }
-  .new-connection-dailog .ssh-auth-section .el-form-item {
-    margin-bottom: 12px;
+  .new-connection-dailog .profile-toolbar .el-button {
+    margin-left: 0;
   }
-  .new-connection-dailog .ssh-auth-type .el-radio {
-    margin-right: 24px;
+  .new-connection-dailog .profile-summary {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 14px 24px;
+    margin: 24px 0;
   }
-  .new-connection-dailog .ssh-auth-type .el-radio:last-child {
-    margin-right: 0;
+  .new-connection-dailog .profile-summary dt {
+    color: #909399;
+  }
+  .new-connection-dailog .profile-summary dd {
+    margin: 0;
+    overflow-wrap: anywhere;
   }
 
   /* general tab: host/port */

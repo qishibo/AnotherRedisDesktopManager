@@ -121,6 +121,10 @@
             </el-form-item>
           </el-col>
         </el-row>
+        <el-form-item :label="$t('message.shared_profiles')" class="profile-settings">
+          <el-button icon="el-icon-connection" @click="$refs.profiles.show('ssh')">SSH</el-button>
+          <el-button icon="el-icon-lock" @click="$refs.profiles.show('ssl')">TLS/SSL</el-button>
+        </el-form-item>
       </el-card>
 
       <el-card class="setting-card">
@@ -137,6 +141,8 @@
         </div>
       </el-card>
     </el-form>
+
+    <ConnectionProfileDialog ref="profiles" />
 
     <!-- import file dialog -->
     <el-dialog
@@ -175,6 +181,7 @@
 import storage from '@/storage.js';
 import { ipcRenderer } from 'electron';
 import LanguageSelector from '@/components/LanguageSelector';
+import ConnectionProfileDialog from './ConnectionProfileDialog.vue';
 
 export default {
   data() {
@@ -196,7 +203,7 @@ export default {
       themeMode: 'system',
     };
   },
-  components: { LanguageSelector },
+  components: { LanguageSelector, ConnectionProfileDialog },
   computed: {
     // themeList in computed to activate i18n
     themeList() {
@@ -264,14 +271,18 @@ export default {
     },
     importConnnection() {
       this.importConnectionVisible = false;
-      let config = this.$util.base64Decode(this.connectionFileContent);
+      const config = this.$util.base64Decode(this.connectionFileContent);
 
       if (!config) {
         return;
       }
 
-      config = JSON.parse(config);
-      storage.importConnectionsBundle(config);
+      try {
+        storage.importConnectionsBundle(JSON.parse(config));
+      } catch (error) {
+        this.$message.error(error.message);
+        return;
+      }
 
       this.$bus.$emit('closeConnection');
       this.$nextTick(() => {
@@ -284,10 +295,14 @@ export default {
       });
     },
     exportConnection() {
-      const payload = storage.exportConnectionsBundle();
-      const connections = this.$util.base64Encode(JSON.stringify(payload));
-      this.$util.createAndDownloadFile('connections.ano', connections);
-      this.visible = false;
+      try {
+        const payload = storage.exportConnectionsBundle();
+        const connections = this.$util.base64Encode(JSON.stringify(payload));
+        this.$util.createAndDownloadFile('connections.ano', connections);
+        this.visible = false;
+      } catch (error) {
+        this.$message.error(error.message);
+      }
     },
     checkUpdate() {
       this.$message.info({
@@ -348,6 +363,9 @@ export default {
 
 .setting-main-dialog .setting-card {
   margin-bottom: 8px;
+}
+.setting-main-dialog .profile-settings {
+  margin-bottom: 0;
 }
 .setting-main-dialog .setting-card .el-card__header {
   font-size: 105%;

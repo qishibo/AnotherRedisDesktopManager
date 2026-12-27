@@ -1,10 +1,13 @@
+import { once } from 'events';
+import fs from 'fs';
+import { isIP } from 'net';
+import { checkServerIdentity } from 'tls';
 import Redis from 'ioredis';
-import { createTunnel } from 'tunnel-ssh';
 import vue from '@/main.js';
 import { remote } from 'electron';
 import { writeCMD } from '@/commands.js';
-
-const fs = require('fs');
+import storage from './storage';
+import { connectSSH, getSSHClientOptions, getSSHConnector } from './connectionOptions';
 
 const { sendCommand } = Redis.prototype;
 
@@ -47,221 +50,94 @@ Redis.Command.setReplyTransformer('hgetall', (result) => {
   return arr;
 });
 
-
 export default {
-  createConnection(host, port, auth, config, promise = true, forceStandalone = false, removeDb = false) {
-    const options = this.getRedisOptions(host, port, auth, config);
-    let client = null;
-
-    if (removeDb) {
-      delete options.db;
-    }
-
-    if (forceStandalone) {
-      client = new Redis(options);
-    }
-
-    // sentinel redis
-    else if (config.sentinelOptions) {
-      const sentinelOptions = this.getSentinelOptions(host, port, auth, config);
-      client = new Redis(sentinelOptions);
-    }
-
-    // cluster redis
-    else if (config.cluster) {
-      const clusterOptions = this.getClusterOptions(options, config.natMap ? config.natMap : {});
-      client = new Redis.Cluster([{ port, host }], clusterOptions);
-    }
-
-    // standalone redis
-    else {
-      client = new Redis(options);
-    }
-
-    if (promise) {
-      return new Promise((resolve, reject) => {
-        resolve(client);
+  async connect(connection, signal) {
+    const config = storage.resolveConnectionProfiles(connection);
+    const { sshOptions, sentinelOptions, cluster } = config;
+    const options = this.getRedisOptions(config);
+    if (!sshOptions && sentinelOptions) {
+      return new Redis({
+        ...options,
+        sentinels: [{ host: config.host, port: config.port }],
+        sentinelPassword: config.auth,
+        password: sentinelOptions.nodePassword,
+        name: sentinelOptions.masterName,
+        // Apply Redis TLS to data nodes only. Sentinel discovery stays plaintext.
+        enableTLSForSentinelMode: !!options.tls,
       });
     }
 
-    return client;
-  },
-
-  createSSHConnection(sshOptions, host, port, auth, config) {
-    let sshOptionsDict;
-
+    let ssh;
     try {
-      sshOptionsDict = this.getSSHOptions(sshOptions, host, port);
-    } catch (e) {
-      return Promise.reject(e);
-    }
-
-    const configRaw = JSON.parse(JSON.stringify(config));
-    const sshConfigRaw = JSON.parse(JSON.stringify(sshOptionsDict));
-
-    const sshPromise = new Promise((resolve, reject) => {
-      createTunnel(...Object.values(sshOptionsDict)).then(([server, connection]) => {
-        const listenAddress = server.address();
-
-        // sentinel mode
-        if (configRaw.sentinelOptions) {
-          // this is a sentinel connection, remove db
-          const client = this.createConnection(listenAddress.address, listenAddress.port, auth, configRaw, false, true, true);
-
-          client.on('ready', () => {
-            client.call('sentinel', 'get-master-addr-by-name', configRaw.sentinelOptions.masterName).then((reply) => {
-              if (!reply) {
-                return reject(new Error(`Master name "${configRaw.sentinelOptions.masterName}" not exists!`));
-              }
-
-              // connect to the master node via ssh
-              this.createClusterSSHTunnels(sshConfigRaw, [{ host: reply[0], port: reply[1] }]).then((tunnels) => {
-                const sentinelClient = this.createConnection(
-                  tunnels[0].localHost, tunnels[0].localPort, configRaw.sentinelOptions.nodePassword, configRaw, false, true,
-                );
-
-                return resolve(sentinelClient);
-              });
-            }).catch((e) => { reject(e); }); // sentinel exec failed
-          });
-
-          client.on('error', (e) => { reject(e); });
+      if (sshOptions) {
+        ssh = await connectSSH(getSSHClientOptions(sshOptions, this.getFileContent), signal);
+        options.Connector = getSSHConnector(ssh);
+        // SSH channels are streams. TCP options belong to the SSH socket.
+        options.noDelay = false;
+        options.keepAlive = null;
+        if (sentinelOptions) {
+          const [host, port] = await this.getSentinelMaster(options, sentinelOptions.masterName);
+          Object.assign(options, { host, port, password: sentinelOptions.nodePassword });
         }
-
-        // ssh cluster mode
-        else if (configRaw.cluster) {
-          const client = this.createConnection(listenAddress.address, listenAddress.port, auth, configRaw, false, true);
-
-          client.on('ready', () => {
-            // get all cluster nodes info
-            client.call('cluster', 'nodes').then((reply) => {
-              const nodes = this.getClusterNodes(reply);
-
-              // create ssh tunnel for each node
-              this.createClusterSSHTunnels(sshConfigRaw, nodes).then((tunnels) => {
-                configRaw.natMap = this.initNatMap(tunnels);
-
-                // select first line of tunnels to connect
-                const clusterClient = this.createConnection(tunnels[0].localHost, tunnels[0].localPort, auth, configRaw, false);
-
-                resolve(clusterClient);
-              });
-            }).catch((e) => { reject(e); });
-          });
-
-          client.on('error', (e) => { reject(e); });
-        }
-
-        // ssh standalone redis
-        else {
-          const client = this.createConnection(listenAddress.address, listenAddress.port, auth, configRaw, false);
-          return resolve(client);
-        }
-
-      // create SSH tunnel failed
-      }).catch((e) => {
-        // vue.$message.error('SSH errror: ' + e.message);
-        // vue.$bus.$emit('closeConnection');
-        reject(e);
-      });
-    });
-
-    return sshPromise;
-  },
-
-  getSSHAuthType(options = {}) {
-    if (options.authType) {
-      return options.authType;
-    }
-    // Compatible with old config: privatekey > password > agent
-    if (options.privatekey) {
-      return 'privatekey';
-    }
-    else if (options.password) {
-      return 'password';
-    }
-    else if (options.agentPath) {
-      return 'agent';
-    }
-    else {
-      return 'privatekey';
-    }
-  },
-
-  getSSHAgentPath(options) {
-    if (options.agentPath) {
-      return options.agentPath;
-    }
-
-    if (process.env.SSH_AUTH_SOCK) {
-      return process.env.SSH_AUTH_SOCK;
-    }
-
-    if (process.platform === 'win32') {
-      return 'pageant';
-    }
-
-    return undefined;
-  },
-
-  getSSHOptions(options, host, port) {
-    const tunnelOptions = {
-      autoClose: false,
-    };
-    // where your localTCP Server is listening
-    const serverOptions = {
-      // if port set to 0, the serverOptions will be null
-      // which means automatic assign by OS
-      // host: '127.0.0.1',
-      // port: 0,
-    };
-    // ssh server
-    const sshOptions = {
-      host: options.host,
-      port: options.port,
-      username: options.username,
-      readyTimeout: (options.timeout) > 0 ? (options.timeout * 1000) : 30000,
-      keepaliveInterval: 10000,
-    };
-
-    const authType = this.getSSHAuthType(options);
-
-    // auth by private key
-    if (authType === 'privatekey') {
-      sshOptions.privateKey = this.getFileContent(options.privatekey, options.privatekeybookmark);
-      sshOptions.passphrase = options.passphrase ? options.passphrase : undefined;
-    }
-    // auth by SSH agent
-    else if (authType === 'agent') {
-      const agent = this.getSSHAgentPath(options);
-
-      if (!agent) {
-        throw new Error('Please configure agent path or set env SSH_AUTH_SOCK');
       }
 
-      sshOptions.agent = agent;
+      const client = cluster
+        ? new Redis.Cluster([{ host: options.host, port: options.port }], {
+          connectionName: options.connectionName,
+          enableReadyCheck: false,
+          slotsRefreshTimeout: 30000,
+          redisOptions: options,
+          // Preserve hostnames for remote DNS and TLS certificate verification.
+          ...((ssh || options.tls) && { dnsLookup: (host, callback) => callback(null, host) }),
+        })
+        : new Redis(options);
+      if (ssh) {
+        client.once('end', () => ssh.end());
+      }
+      return client;
+    } catch (error) {
+      if (ssh) {
+        ssh.destroy();
+      }
+      throw error;
     }
-    // auth by password
-    else {
-      sshOptions.password = options.password;
-    }
-
-    // forward link in ssh server
-    const forwardOptions = {
-      // set srcAddr/srcPort undefined to use server.address() automatically
-      // srcAddr: '127.0.0.1',
-      // srcPort: 0,
-      dstAddr: host,
-      dstPort: port,
-    };
-
-    // Tips: small dict is ordered, should replace to Map if dict is large
-    return {
-      tunnelOptions, serverOptions, sshOptions, forwardOptions,
-    };
   },
 
-  getRedisOptions(host, port, auth, config) {
+  createScanStream(getClient, command, key, options) {
+    // Keep the cursor and edited rows. Retry an interrupted page only if the client changed.
+    const scan = (args, done) => {
+      const client = getClient();
+      client[command](args, (error, page) => {
+        if (error && client !== getClient()) {
+          scan(args, done);
+        } else {
+          done(error, page);
+        }
+      });
+    };
+    return new Redis.ScanStream({
+      objectMode: true, key, command, redis: { [command]: scan }, ...options,
+    });
+  },
+
+  async getSentinelMaster(options, masterName) {
+    const sentinel = new Redis({
+      ...options, db: 0, retryStrategy: null, commandTimeout: options.connectTimeout,
+    });
+    try {
+      await once(sentinel, 'ready');
+      const reply = await sentinel.call('sentinel', 'get-master-addr-by-name', masterName);
+      if (!reply) {
+        throw new Error(`Master name "${masterName}" not found`);
+      }
+      return reply;
+    } finally {
+      sentinel.disconnect();
+    }
+  },
+
+  getRedisOptions(config) {
+    const { host, port, auth } = config;
     return {
       // add additional host+port to options for "::1"
       host,
@@ -269,7 +145,8 @@ export default {
       family: 0,
 
       connectTimeout: 30000,
-      retryStrategy: times => this.retryStragety(times, { host, port }),
+      // The owning client handles 'end'. A failed replacement must not close the live session.
+      retryStrategy: times => (times < 3 ? times * 200 : false),
       enableReadyCheck: false,
       connectionName: config.connectionName ? config.connectionName : null,
       password: auth,
@@ -283,136 +160,20 @@ export default {
     };
   },
 
-  getSentinelOptions(host, port, auth, config) {
-    return {
-      sentinels: [{ host, port }],
-      sentinelPassword: auth,
-      password: config.sentinelOptions.nodePassword,
-      name: config.sentinelOptions.masterName,
-      connectTimeout: 30000,
-      retryStrategy: times => this.retryStragety(times, { host, port }),
-      enableReadyCheck: false,
-      connectionName: config.connectionName ? config.connectionName : null,
-      db: config.db ? config.db : undefined,
-      // ACL support
-      username: config.username ? config.username : undefined,
-      tls: config.sslOptions ? this.getTLSOptions(config.sslOptions) : undefined,
-    };
-  },
-
-  getClusterOptions(redisOptions, natMap = {}) {
-    return {
-      connectionName: redisOptions.connectionName,
-      enableReadyCheck: false,
-      slotsRefreshTimeout: 30000,
-      redisOptions,
-      natMap,
-    };
-  },
-
-  getClusterNodes(nodes, type = 'master') {
-    const result = [];
-    nodes = nodes.split('\n');
-
-    for (let node of nodes) {
-      if (!node) {
-        continue;
-      }
-
-      node = node.trim().split(' ');
-
-      if (node[2].includes(type)) {
-        const dsn = node[1].split('@')[0];
-        const lastIndex = dsn.lastIndexOf(':');
-
-        const host = dsn.substr(0, lastIndex);
-        const port = dsn.substr(lastIndex + 1);
-
-        result.push({ host, port });
-      }
-    }
-
-    return result;
-  },
-
-  createClusterSSHTunnels(sshConfig, nodes) {
-    const sshTunnelStack = [];
-
-    for (const node of nodes) {
-      // tunnelssh will change 'config' param, so just copy it
-      const sshConfigCopy = JSON.parse(JSON.stringify(sshConfig));
-
-      // revocery the buffer after json.parse
-      if (sshConfigCopy.sshOptions.privateKey) {
-        sshConfigCopy.sshOptions.privateKey = Buffer.from(sshConfigCopy.sshOptions.privateKey);
-      }
-
-      sshConfigCopy.forwardOptions.dstHost = node.host;
-      sshConfigCopy.forwardOptions.dstPort = node.port;
-
-      const promise = new Promise((resolve, reject) => {
-        const sshPromise = createTunnel(...Object.values(sshConfigCopy));
-        sshPromise.then(([server, connection]) => {
-          const addr = server.address();
-          const line = {
-            localHost: addr.address,
-            localPort: addr.port,
-            dstHost: node.host,
-            dstPort: node.port,
-          };
-
-          resolve(line);
-        }).catch((e) => {
-          reject(e);
-        });
-      });
-
-      sshTunnelStack.push(promise);
-    }
-
-    return Promise.all(sshTunnelStack);
-  },
-
-  initNatMap(tunnels) {
-    const natMap = {};
-
-    for (const line of tunnels) {
-      natMap[`${line.dstHost}:${line.dstPort}`] = { host: line.localHost, port: line.localPort };
-    }
-
-    return natMap;
-  },
-
   getTLSOptions(options) {
-    return {
-      // ca: options.ca ? fs.readFileSync(options.ca) : '',
-      // key: options.key ? fs.readFileSync(options.key) : '',
-      // cert: options.cert ? fs.readFileSync(options.cert) : '',
+    const host = options.servername;
+    const tls = {
       ca: this.getFileContent(options.ca, options.cabookmark),
       key: this.getFileContent(options.key, options.keybookmark),
       cert: this.getFileContent(options.cert, options.certbookmark),
 
-      // SNI server name
-      servername: options.servername || undefined,
-
-      checkServerIdentity: (servername, cert) =>
-        // skip certificate hostname validation
-        undefined,
-      rejectUnauthorized: false,
+      servername: host && !isIP(host) ? host : undefined,
+      rejectUnauthorized: !!options.verifyServer,
     };
-  },
-
-  retryStragety(times, connection) {
-    const maxRetryTimes = 3;
-
-    if (times >= maxRetryTimes) {
-      vue.$message.error('Too Many Attempts To Reconnect. Please Check The Server Status!');
-      vue.$bus.$emit('closeConnection');
-      return false;
+    if (host && isIP(host)) {
+      tls.checkServerIdentity = (_, cert) => checkServerIdentity(host, cert);
     }
-
-    // reconnect after
-    return Math.min(times * 200, 1000);
+    return tls;
   },
 
   getFileContent(file, bookmark = '') {
@@ -420,22 +181,18 @@ export default {
       return undefined;
     }
 
+    let stopAccess;
     try {
-      // mac app store version, read through bookmark
       if (bookmark) {
-        const bookmarkClose = remote.app.startAccessingSecurityScopedResource(bookmark);
+        stopAccess = remote.app.startAccessingSecurityScopedResource(bookmark);
       }
-
-      const content = fs.readFileSync(file);
-      (typeof bookmarkClose === 'function') && bookmarkClose();
-
-      return content;
+      return fs.readFileSync(file);
     } catch (e) {
-      // force alert
-      alert(`${vue.$t('message.key_no_permission')}\n[${e.message}]`);
-      vue.$bus.$emit('closeConnection');
-
-      return undefined;
+      throw new Error(`${vue.$t('message.key_no_permission')} [${e.message}]`);
+    } finally {
+      if (stopAccess) {
+        stopAccess();
+      }
     }
   },
 };

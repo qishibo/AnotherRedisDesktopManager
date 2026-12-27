@@ -34,6 +34,7 @@
 </template>
 
 <script type="text/javascript">
+import { once } from 'events';
 import redisClient from '@/redisClient.js';
 import KeyList from '@/components/KeyList';
 import OperateItem from '@/components/OperateItem';
@@ -43,24 +44,17 @@ export default {
   data() {
     return {
       client: null,
+      openCallbacks: [],
       pingTimer: null,
       pingInterval: 10000, // ms
-      lastSelectedDb: 0,
     };
   },
   props: ['config', 'globalSettings', 'index'],
   components: { ConnectionMenu, OperateItem, KeyList },
   created() {
-    this.$bus.$on('closeConnection', (connectionName = false) => {
-      this.closeConnection(connectionName);
-    });
-    // open connection
-    this.$bus.$on('openConnection', (connectionName) => {
-      if (connectionName && (connectionName == this.config.connectionName)) {
-        this.openConnection();
-        this.$refs.connectionMenu.open(this.config.connectionName);
-      }
-    });
+    this.$bus.$on('closeConnection', this.closeConnection);
+    this.$bus.$on('openConnection', this.openByName);
+    this.$bus.$on('sshPasswordChanged', this.reconnectSSH);
   },
   computed: {
     connectionAnchor() {
@@ -72,57 +66,106 @@ export default {
       this.$refs.operateItem.initShow();
       this.$refs.keyList.initShow();
     },
-    initLastSelectedDb() {
-      const db = parseInt(localStorage.getItem(`lastSelectedDb_${this.config.connectionName}`));
-
-      if (db > 0 && this.lastSelectedDb != db) {
-        this.lastSelectedDb = db;
-        this.$refs.operateItem && this.$refs.operateItem.setDb(db);
+    openByName(name) {
+      if (name && name === this.config.connectionName) {
+        this.openConnection();
+        this.$refs.connectionMenu.open(name);
+      }
+    },
+    reconnectSSH(id) {
+      if (this.config.sshProfileId === id && (this.client || this.pending)) {
+        this.connect();
       }
     },
     openConnection(callback = false, forceOpen = false) {
-      // scroll to connection
       this.scrollToConnection();
-      // recovery last selected db
-      this.initLastSelectedDb();
-
-      // opened, do nothing
       if (this.client) {
-        return forceOpen ? this.afterOpenConnection(this.client, callback) : false;
-      }
-
-      // set searching status first
-      this.$refs.operateItem.searchIcon = 'el-icon-loading';
-
-      // create a new client
-      const clientPromise = this.getRedisClient(this.config);
-
-      clientPromise.then((realClient) => {
-        this.afterOpenConnection(realClient, callback);
-      }).catch((e) => {});
-    },
-    afterOpenConnection(client, callback = false) {
-      // new connection, not ready
-      if (client.status != 'ready') {
-        client.on('ready', () => {
-          if (client.readyInited) {
-            return;
-          }
-
-          client.readyInited = true;
-          // open status tab
-          this.$bus.$emit('openStatus', client, this.config.connectionName);
-          this.startPingInterval();
-
+        if (forceOpen) {
           this.initShow();
-          callback && callback();
-        });
+        }
+        if (callback) callback(this.client);
+        return;
       }
-
-      // connection is ready
-      else {
-        this.initShow();
-        callback && callback();
+      if (callback) this.openCallbacks.push(callback);
+      if (!this.pending) {
+        const db = parseInt(localStorage.getItem(`lastSelectedDb_${this.config.connectionName}`), 10);
+        this.$refs.operateItem.setDb(db > 0 ? db : 0);
+        this.$refs.operateItem.searchIcon = 'el-icon-loading';
+        this.connect();
+      }
+    },
+    async connect() {
+      // Keep the current session alive until its replacement is ready.
+      if (this.pending) {
+        this.pending.abort();
+      }
+      const controller = new AbortController();
+      const { signal } = controller;
+      this.pending = controller;
+      const { operateItem } = this.$refs;
+      const previous = this.client;
+      const config = { ...this.config, db: previous ? 0 : operateItem.selectedDbIndex };
+      const fail = (error) => {
+        if (signal.aborted) {
+          return;
+        }
+        const message = `${config.connectionName}: ${error.message}`;
+        this.$message.error({ message, customClass: 'redis-on-error-message' });
+        if (this.pending === controller && this.client) {
+          this.pending = null;
+          controller.abort();
+        } else {
+          this.closeConnection(config.connectionName);
+        }
+      };
+      let verificationTimer;
+      try {
+        const client = await redisClient.connect(config, signal);
+        if (signal.aborted) {
+          client.disconnect();
+          return;
+        }
+        signal.addEventListener('abort', () => client.disconnect());
+        client.on('error', fail);
+        client.once('end', () => fail(new Error('Redis connection closed')));
+        if (previous) {
+          // The socket timeout ends before Redis replies to PING or SELECT.
+          const { connectTimeout } = client.options.redisOptions || client.options;
+          verificationTimer = setTimeout(() => {
+            fail(new Error(this.$t('message.test_connection_timeout')));
+          }, connectTimeout);
+          // With enableReadyCheck off, ready can fire before Redis replies to AUTH.
+          await client.ping();
+          // The user can switch databases while either PING or SELECT is in flight.
+          while (!signal.aborted && (client.options.db || 0) !== operateItem.selectedDbIndex) {
+            const db = operateItem.selectedDbIndex;
+            await client.select(db); // eslint-disable-line no-await-in-loop
+            client.options.db = db;
+          }
+        } else if (client.status !== 'ready') {
+          await once(client, 'ready');
+        }
+        if (signal.aborted) {
+          return;
+        }
+        if (previous) {
+          client.ardmInfo = previous.ardmInfo || {};
+          this.$refs.keyList.resetKeyList();
+          this.$bus.$emit('replaceClient', previous, client);
+          this.controller.abort();
+        } else {
+          this.$bus.$emit('openStatus', client, config.connectionName);
+          this.startPingInterval();
+        }
+        this.client = client;
+        this.controller = controller;
+        this.pending = null;
+        this.$nextTick(this.initShow);
+        this.openCallbacks.splice(0).forEach(open => open(client));
+      } catch (error) {
+        fail(error);
+      } finally {
+        clearTimeout(verificationTimer);
       }
     },
     closeConnection(connectionName) {
@@ -137,14 +180,22 @@ export default {
 
       // clear ping interval
       clearInterval(this.pingTimer);
+      this.openCallbacks = [];
 
       // reset operateItem items
       this.$refs.operateItem && this.$refs.operateItem.resetStatus();
       // reset keyList items
       this.$refs.keyList && this.$refs.keyList.resetKeyList(true);
 
-      this.client && this.client.quit && this.client.quit();
-      this.client = null;
+      if (this.pending) {
+        this.pending.abort();
+        this.pending = null;
+      }
+      if (this.controller) {
+        this.controller.abort();
+        this.controller = null;
+        this.client = null;
+      }
     },
     startPingInterval() {
       this.pingTimer = setInterval(() => {
@@ -152,44 +203,6 @@ export default {
           // this.$message.error('Ping Error: ' + e.message);
         });
       }, this.pingInterval);
-    },
-    getRedisClient(config) {
-      // prevent changing back to raw config, such as config.db
-      const configCopy = JSON.parse(JSON.stringify(config));
-      // select db
-      configCopy.db = this.lastSelectedDb;
-
-      // ssh client
-      if (configCopy.sshOptions) {
-        var clientPromise = redisClient.createSSHConnection(
-          configCopy.sshOptions, configCopy.host, configCopy.port, configCopy.auth, configCopy,
-        );
-      }
-      // normal client
-      else {
-        var clientPromise = redisClient.createConnection(
-          configCopy.host, configCopy.port, configCopy.auth, configCopy,
-        );
-      }
-
-      clientPromise.then((client) => {
-        this.client = client;
-
-        client.on('error', (error) => {
-          this.$message.error({
-            message: `Client On Error: ${error} Config right?`,
-            duration: 3000,
-            customClass: 'redis-on-error-message',
-          });
-
-          this.$bus.$emit('closeConnection');
-        });
-      }).catch((error) => {
-        this.$message.error(error.message);
-        this.$bus.$emit('closeConnection');
-      });
-
-      return clientPromise;
     },
     setColor(color) {
       const ulDom = this.$refs.connectionMenu.$el;
@@ -207,8 +220,10 @@ export default {
       this.$nextTick(() => {
         // 300ms after menu expand animination
         setTimeout(() => {
-          const menu = this.$refs.connectionMenu.$el;
-          menu.scrollIntoView({ behavior: 'smooth' })
+          const menu = this.$refs.connectionMenu;
+          if (menu) {
+            menu.$el.scrollIntoView({ behavior: 'smooth' });
+          }
         }, 320);
       });
     },
@@ -222,6 +237,9 @@ export default {
     this.setColor(this.config.color);
   },
   beforeDestroy() {
+    this.$bus.$off('closeConnection', this.closeConnection);
+    this.$bus.$off('openConnection', this.openByName);
+    this.$bus.$off('sshPasswordChanged', this.reconnectSSH);
     this.closeConnection(this.config.connectionName);
   },
 };

@@ -178,6 +178,9 @@ export default {
         });
 
         stream.on('error', (e) => {
+          if (!this.scanStreams.includes(stream)) {
+            return;
+          }
           this.resetSearchStatus();
 
           // scan command disabled, other functions may be used normally
@@ -185,10 +188,11 @@ export default {
             (e.message.includes('unknown command') && e.message.includes('scan'))
             || e.message.includes("command 'SCAN' is not allowed")
           ) {
-            return this.$message.error({
+            this.$message.error({
               message: this.$t('message.scan_disabled'),
               duration: 1500,
             });
+            return;
           }
 
           // other errors
@@ -198,7 +202,9 @@ export default {
           });
 
           setTimeout(() => {
-            this.$bus.$emit('closeConnection');
+            if (this.scanStreams.includes(stream)) {
+              this.$bus.$emit('closeConnection', this.config.connectionName);
+            }
           }, 50);
         });
 
