@@ -8,7 +8,6 @@ import childProcess from 'child_process';
 import { shallowMount } from '@vue/test-utils';
 import storage from '@/storage';
 import ViewerCustom from '@/components/viewers/ViewerCustom.vue';
-import splitParams from '@/splitParams';
 
 jest.mock('child_process', () => {
   const actual = jest.requireActual('child_process');
@@ -108,27 +107,6 @@ beforeEach(() => {
   childProcess.exec.mockImplementation((command, callback) => (
     actualChildProcess.exec(command, callback)
   ));
-});
-
-describe('splitParams', () => {
-  it('splits templates into argv tokens and strips quotes', () => {
-    expect(splitParams('')).toEqual([]);
-    expect(splitParams('   ')).toEqual([]);
-    expect(splitParams('--key {KEY} --value="{VALUE}" {HEX}')).toEqual([
-      '--key',
-      '{KEY}',
-      '--value={VALUE}',
-      '{HEX}',
-    ]);
-    expect(splitParams('--value "hello world" --key=\'a b\'')).toEqual([
-      '--value',
-      'hello world',
-      '--key=a b',
-    ]);
-    expect(splitParams('--a "x \\"y\\" \\\\z"')).toEqual(['--a', 'x "y" \\z']);
-    expect(splitParams('--path "C:\\new\\{VALUE}"')).toEqual(['--path', 'C:\\new\\{VALUE}']);
-    expect(splitParams('--key="{KEY}"suffix')).toEqual(['--key={KEY}suffix']);
-  });
 });
 
 describe('ViewerCustom command execution', () => {

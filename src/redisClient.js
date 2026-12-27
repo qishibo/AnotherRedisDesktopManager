@@ -420,22 +420,26 @@ export default {
       return undefined;
     }
 
+    let bookmarkClose;
     try {
       // mac app store version, read through bookmark
       if (bookmark) {
-        const bookmarkClose = remote.app.startAccessingSecurityScopedResource(bookmark);
+        bookmarkClose = remote.app.startAccessingSecurityScopedResource(bookmark);
       }
 
-      const content = fs.readFileSync(file);
-      (typeof bookmarkClose === 'function') && bookmarkClose();
-
-      return content;
+      return fs.readFileSync(file);
     } catch (e) {
       // force alert
       alert(`${vue.$t('message.key_no_permission')}\n[${e.message}]`);
       vue.$bus.$emit('closeConnection');
 
       return undefined;
+    } finally {
+      if (typeof bookmarkClose === 'function') {
+        try {
+          bookmarkClose();
+        } catch (e) {}
+      }
     }
   },
 };
