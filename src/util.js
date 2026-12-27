@@ -66,7 +66,7 @@ export default {
     return binary;
   },
   binaryStringToBuffer(str) {
-    const groups = str.match(/[01]{8}/g);
+    const groups = str.match(/[01]{8}/g) || [];
     const numbers = groups.map(binary => parseInt(binary, 2));
 
     return Buffer.from(new Uint8Array(numbers));
