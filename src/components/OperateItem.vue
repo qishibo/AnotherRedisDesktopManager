@@ -199,21 +199,18 @@ export default {
 
       this.dbKeysCount = {};
       this.client.info().then((info) => {
-        const keyspace = info.split('# Keyspace')[1].trim().split('\n');
-        let keyCount = [];
+        const [, keyspace = ''] = info.split('# Keyspace');
+        let maxDb = -1;
 
-        for (const line of keyspace) {
-          keyCount = line.match(/db(\d+)\:keys=(\d+)/);
-          keyCount && this.$set(this.dbKeysCount, keyCount[1], keyCount[2]);
-        }
+        keyspace.split('#')[0].split('\n').forEach((line) => {
+          const keyCount = line.match(/^db(\d+):keys=(\d+)/);
+          if (keyCount) {
+            this.$set(this.dbKeysCount, keyCount[1], keyCount[2]);
+            maxDb = Math.max(maxDb, Number(keyCount[1]));
+          }
+        });
 
-        if (!guessMaxDb || !keyCount || !keyCount[1]) {
-          return;
-        }
-        // max/last db which exists keys
-        const maxDb = parseInt(keyCount[1]);
-
-        if (maxDb > 16) {
+        if (guessMaxDb && maxDb >= this.dbs.length) {
           this.dbs = [...Array(maxDb + 1).keys()];
         }
       }).catch(() => {});
