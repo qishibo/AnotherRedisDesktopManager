@@ -516,7 +516,7 @@ describe('redisClient SSH helpers', () => {
 });
 
 describe('redisClient TLS and file helpers', () => {
-  it('getTLSOptions reads files and disables certificate verification', () => {
+  it('getTLSOptions enables certificate and hostname verification when CA is configured', () => {
     const spy = jest.spyOn(redisClient, 'getFileContent')
       .mockImplementation((file, bookmark) => `${file}:${bookmark}`);
 
@@ -538,9 +538,48 @@ describe('redisClient TLS and file helpers', () => {
       key: 'key.pem:b-key',
       cert: 'cert.pem:b-cert',
       servername: 'redis.local',
+      rejectUnauthorized: true,
+    });
+    expect(options.checkServerIdentity).toEqual(expect.any(Function));
+    const hostnameError = options.checkServerIdentity('redis.victim.example', {
+      subject: { CN: 'evil.attacker.test' },
+    });
+    expect(hostnameError).toBeTruthy();
+    expect(hostnameError.code).toBe('ERR_TLS_CERT_ALTNAME_INVALID');
+    spy.mockRestore();
+  });
+
+  it('getTLSOptions skips certificate verification when no CA is configured', () => {
+    const spy = jest.spyOn(redisClient, 'getFileContent').mockReturnValue(undefined);
+
+    const options = redisClient.getTLSOptions({
+      servername: 'redis.local',
+    });
+
+    expect(options).toMatchObject({
+      ca: undefined,
+      servername: 'redis.local',
       rejectUnauthorized: false,
     });
-    expect(options.checkServerIdentity('redis.local', {})).toBeUndefined();
+    expect(options.checkServerIdentity('redis.victim.example', {})).toBeUndefined();
+    spy.mockRestore();
+  });
+
+  it('getTLSOptions keeps verification enabled when CA is configured but unreadable', () => {
+    const spy = jest.spyOn(redisClient, 'getFileContent').mockReturnValue(undefined);
+
+    const options = redisClient.getTLSOptions({ ca: 'missing-ca.pem' });
+
+    expect(options).toMatchObject({
+      ca: undefined,
+      rejectUnauthorized: true,
+    });
+    expect(options.checkServerIdentity).toEqual(expect.any(Function));
+    const hostnameError = options.checkServerIdentity('redis.victim.example', {
+      subject: { CN: 'evil.attacker.test' },
+    });
+    expect(hostnameError).toBeTruthy();
+    expect(hostnameError.code).toBe('ERR_TLS_CERT_ALTNAME_INVALID');
     spy.mockRestore();
   });
 

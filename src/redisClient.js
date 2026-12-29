@@ -5,6 +5,7 @@ import { remote } from 'electron';
 import { writeCMD } from '@/commands.js';
 
 const fs = require('fs');
+const tls = require('tls');
 
 const { sendCommand } = Redis.prototype;
 
@@ -384,6 +385,8 @@ export default {
   },
 
   getTLSOptions(options) {
+    const verifyServer = !!options.ca;
+
     return {
       // ca: options.ca ? fs.readFileSync(options.ca) : '',
       // key: options.key ? fs.readFileSync(options.key) : '',
@@ -395,10 +398,10 @@ export default {
       // SNI server name
       servername: options.servername || undefined,
 
-      checkServerIdentity: (servername, cert) =>
-        // skip certificate hostname validation
-        undefined,
-      rejectUnauthorized: false,
+      checkServerIdentity: verifyServer
+        ? tls.checkServerIdentity
+        : () => undefined,
+      rejectUnauthorized: verifyServer,
     };
   },
 
