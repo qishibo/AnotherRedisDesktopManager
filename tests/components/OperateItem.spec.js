@@ -51,4 +51,10 @@ describe('OperateItem database selector', () => {
     expect(vm.dbsCopy).toHaveLength(32);
     expect(vm.dbKeysCount[18]).toBe('3');
   });
+
+  it('does not expand the configured list when INFO reports DB33', async () => {
+    const vm = await loadDatabases('db33:keys=3', 32);
+    expect(vm.dbsCopy).toHaveLength(32);
+    expect(vm.dbKeysCount[33]).toBe('3');
+  });
 });
