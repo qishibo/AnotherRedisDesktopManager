@@ -28,9 +28,17 @@ describe('OperateItem database selector', () => {
     expect(vm.dbKeysCount[index]).toBe('2');
   });
 
-  it('uses the highest index even when the last database is smaller', async () => {
-    const vm = await loadDatabases('db18:keys=3\r\ndb2:keys=1');
+  it('includes the last database when Redis 8 reports Keysizes after Keyspace', async () => {
+    const vm = await loadDatabases([
+      'db2:keys=1,expires=0,avg_ttl=0,subexpiry=0',
+      'db18:keys=3,expires=0,avg_ttl=0,subexpiry=0',
+      '',
+      '# Keysizes',
+      'db2_distrib_strings_sizes:1=1',
+      'db18_distrib_strings_sizes:2=1,4=2',
+    ].join('\r\n'));
     expect(vm.dbsCopy).toHaveLength(19);
+    expect(vm.dbsCopy[18]).toBe(18);
     expect(vm.dbKeysCount).toEqual({ 2: '1', 18: '3' });
   });
 
