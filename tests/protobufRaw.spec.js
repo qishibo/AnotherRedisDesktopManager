@@ -230,6 +230,14 @@ describe('protobufRaw.isProtobufWire', () => {
     expect(isProtobufWire(Buffer.concat([tag(1, 2), encVarint(10)]))).toBe(false);
   });
 
+  it('rejects a length varint with bit 31 set without looping', () => {
+    // Three valid varint fields, then a wire-type-2 field whose length varint
+    // is 0xFFFFFFF4. Signed 32-bit bit ops used to make the length negative,
+    // moving the cursor backwards and hanging the loop forever.
+    const attack = Buffer.from('0801080108010af4ffffff0f', 'hex');
+    expect(isProtobufWire(attack)).toBe(false);
+  });
+
   it('rejects truncated fixed32, fixed64 and length varints', () => {
     expect(isProtobufWire(Buffer.concat([tag(1, 5), Buffer.alloc(3)]))).toBe(false);
     expect(isProtobufWire(Buffer.concat([tag(1, 1), Buffer.alloc(7)]))).toBe(false);
@@ -243,6 +251,14 @@ describe('protobufRaw.isProtobufWire', () => {
 
   it('accepts a multi-byte tag', () => {
     expect(isProtobufWire(msgString(300, 'x'))).toBe(true);
+  });
+
+  it('accepts tags with bit 31 set (large field numbers)', () => {
+    [268435456, 536870911].forEach((field) => {
+      const buf = msgVarint(field, 1);
+      expect(isProtobufWire(buf)).toBe(true);
+      expect(getData(buf)).toEqual([{ [field]: 1 }]);
+    });
   });
 });
 

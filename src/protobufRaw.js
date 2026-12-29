@@ -150,20 +150,21 @@ export function isProtobufWire(buf) {
   const len = buf.length;
 
   while (pos < len) {
-    // field tag (varint)
+    // field tag (varint), accumulated as an unsigned number so tags with bit
+    // 31 set cannot be misread through signed 32-bit bitwise operations.
     let tag = 0;
     let shift = 0;
     let b;
     do {
       if (pos >= len) return false;
       b = buf[pos++];
-      tag |= (b & 0x7f) << shift;
+      tag += (b & 0x7f) * 2 ** shift;
       shift += 7;
       if (shift > 35) return false;
     } while (b & 0x80);
 
-    const field = tag >>> 3;
-    const wire = tag & 7;
+    const field = Math.floor(tag / 8);
+    const wire = tag % 8;
     if (field < 1) return false;
 
     if (wire === 0) {
@@ -180,18 +181,19 @@ export function isProtobufWire(buf) {
       pos += 8;
       if (pos > len) return false;
     } else if (wire === 2) {
-      // length-delimited: read length then skip
+      // length-delimited: read length then skip. Use unsigned arithmetic so a
+      // length with bit 31 set cannot become negative and move pos backwards.
       let l = 0;
       let sh = 0;
       do {
         if (pos >= len) return false;
         b = buf[pos++];
-        l |= (b & 0x7f) << sh;
+        l += (b & 0x7f) * 2 ** sh;
         sh += 7;
         if (sh > 35) return false;
       } while (b & 0x80);
+      if (l > len - pos) return false;
       pos += l;
-      if (pos > len) return false;
     } else if (wire === 5) {
       // fixed32
       pos += 4;
