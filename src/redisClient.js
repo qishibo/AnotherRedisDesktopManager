@@ -5,6 +5,7 @@ import { remote } from 'electron';
 import { writeCMD } from '@/commands.js';
 
 const fs = require('fs');
+const tls = require('tls');
 
 const { sendCommand } = Redis.prototype;
 
@@ -384,6 +385,8 @@ export default {
   },
 
   getTLSOptions(options) {
+    const verifyServer = !!options.ca;
+
     return {
       // ca: options.ca ? fs.readFileSync(options.ca) : '',
       // key: options.key ? fs.readFileSync(options.key) : '',
@@ -395,10 +398,10 @@ export default {
       // SNI server name
       servername: options.servername || undefined,
 
-      checkServerIdentity: (servername, cert) =>
-        // skip certificate hostname validation
-        undefined,
-      rejectUnauthorized: false,
+      checkServerIdentity: verifyServer
+        ? tls.checkServerIdentity
+        : () => undefined,
+      rejectUnauthorized: verifyServer,
     };
   },
 
@@ -420,22 +423,26 @@ export default {
       return undefined;
     }
 
+    let bookmarkClose;
     try {
       // mac app store version, read through bookmark
       if (bookmark) {
-        const bookmarkClose = remote.app.startAccessingSecurityScopedResource(bookmark);
+        bookmarkClose = remote.app.startAccessingSecurityScopedResource(bookmark);
       }
 
-      const content = fs.readFileSync(file);
-      (typeof bookmarkClose === 'function') && bookmarkClose();
-
-      return content;
+      return fs.readFileSync(file);
     } catch (e) {
       // force alert
       alert(`${vue.$t('message.key_no_permission')}\n[${e.message}]`);
       vue.$bus.$emit('closeConnection');
 
       return undefined;
+    } finally {
+      if (typeof bookmarkClose === 'function') {
+        try {
+          bookmarkClose();
+        } catch (e) {}
+      }
     }
   },
 };

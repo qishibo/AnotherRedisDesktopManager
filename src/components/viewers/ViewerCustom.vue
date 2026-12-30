@@ -15,6 +15,7 @@ import storage from '@/storage';
 import shell from 'child_process';
 import JsonEditor from '@/components/JsonEditor';
 import { ipcRenderer } from 'electron';
+import splitParams from '@/splitParams';
 
 export default {
   data() {
@@ -23,6 +24,7 @@ export default {
       fullCommand: '',
       previewCommand: '',
       previewContentMax: 50,
+      // hex str is about 2 times of real size
       writeHexFileSize: 8000,
     };
   },
@@ -52,13 +54,15 @@ export default {
 
       const { command } = formatter;
       const { params } = formatter;
-      const paramsReplaced = this.replaceTemplate(params);
+      // split params into argv tokens
+      const args = this.replaceTemplate(params);
 
-      return `"${command}" ${paramsReplaced}`;
+      return { command, args };
     },
     replaceTemplate(params) {
-      if (!params) {
-        return '';
+      const args = splitParams(params);
+      if (!args.length) {
+        return args;
       }
 
       const dataMap = this.dataMap ? this.dataMap : {};
@@ -71,33 +75,38 @@ export default {
       };
 
       const re = new RegExp(Object.keys(mapObj).join('|'), 'gi');
-      return params.replace(re, matched => mapObj[matched]);
+      return args.map(arg => arg.replace(re, matched => mapObj[matched]));
+    },
+    formatCommand(command, args) {
+      // wrap with ", and escape " \ $ ` !
+      return [command, ...args]
+        .map(arg => `"${String(arg).replace(/(["\\$`!])/g, '\\$&')}"`)
+        .join(' ');
     },
     execCommand() {
       if (!this.content || !this.content.length) {
         return this.execResult = '';
       }
 
-      const command = this.getCommand();
-      const hexStr = this.content.toString('hex');
+      const cmd = this.getCommand();
 
-      if (!command) {
+      if (!cmd) {
         return this.execResult = 'Command Error, Check Config!';
       }
 
-      this.fullCommand = command.replace(
+      const { command, args } = cmd;
+      const hexStr = this.content.toString('hex');
+
+      let fullArgs = args.map(arg => arg.replace(
         '{VALUE}',
         this.content,
-      );
-
-      // in case of long content in template
-      this.previewCommand = command.replace(
+      ));
+      let previewArgs = args.map(arg => arg.replace(
         '{VALUE}',
         this.$util.cutString(this.content.toString(), this.previewContentMax),
-      );
+      ));
 
       // if content is too long, write to file simultaneously
-      // hex str is about 2 times of real size
       if (hexStr.length > this.writeHexFileSize) {
         ipcRenderer.invoke('getTempPath').then((reply) => {
           // target file name
@@ -109,36 +118,36 @@ export default {
               return this.$message.error(err);
             }
 
-            this.fullCommand = this.fullCommand
+            fullArgs = fullArgs.map(arg => arg
               .replace('{HEX_FILE}', filePath)
-              .replace('{HEX}', '<Content Too Long, Use {HEX_FILE} Instead!>');
-            this.previewCommand = this.previewCommand
+              .replace('{HEX}', '<Use {HEX_FILE} Instead!>'));
+            previewArgs = previewArgs.map(arg => arg
               .replace('{HEX_FILE}', filePath)
-              .replace('{HEX}', '<Content Too Long, Use {HEX_FILE} Instead!>');
+              .replace('{HEX}', '<Use {HEX_FILE} Instead!>'));
+            this.fullCommand = this.formatCommand(command, fullArgs);
+            this.previewCommand = this.formatCommand(command, previewArgs);
 
-            this.exec();
+            this.exec(command, fullArgs);
           });
         });
       }
-      // common content just exec
+      // common value shorter than max size
       else {
-        this.fullCommand = this.fullCommand
+        fullArgs = fullArgs.map(arg => arg
           .replace('{HEX}', hexStr)
-          .replace('{HEX_FILE}', '<Use {HEX} Instead!>');
+          .replace('{HEX_FILE}', '<Use {HEX} Instead!>'));
+        previewArgs = previewArgs.map(arg => arg
+          .replace('{HEX}', this.$util.cutString(hexStr, this.previewContentMax))
+          .replace('{HEX_FILE}', '<Use {HEX} Instead!>'));
+        this.fullCommand = this.formatCommand(command, fullArgs);
+        this.previewCommand = this.formatCommand(command, previewArgs);
 
-        this.previewCommand = this.previewCommand
-          .replace(
-            '{HEX}',
-            this.$util.cutString(hexStr, this.previewContentMax),
-          )
-          .replace('{HEX_FILE}', '<Use {HEX} Instead!>');
-
-        this.exec();
+        this.exec(command, fullArgs);
       }
     },
-    exec() {
+    exec(command, args) {
       try {
-        shell.exec(this.fullCommand, (error, stdout, stderr) => {
+        shell.execFile(command, args, (error, stdout, stderr) => {
           if (error || stderr) {
             this.execResult = error ? error.message : stderr;
           } else {
