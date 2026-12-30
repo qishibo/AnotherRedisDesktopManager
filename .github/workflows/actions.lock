@@ -27,6 +27,9 @@ workflows:
         - 'jamesives/github-sponsors-readme-action@v1.6.1'
     '.github/workflows/publish_winget.yml':
         - 'vedantmgoyal9/winget-releaser@v2'
+    '.github/workflows/test.yml':
+        - 'actions/checkout@v4.4.0'
+        - 'actions/setup-node@v4.4.0'
 dependencies:
     'actions/checkout@v2.8.0':
         ref: 'v2.8.0'
