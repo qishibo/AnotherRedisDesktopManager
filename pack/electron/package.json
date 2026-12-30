@@ -1,6 +1,6 @@
 {
   "name": "another-redis-desktop-manager",
-  "version": "1.7.4",
+  "version": "1.7.6",
   "description": "A faster, better and more stable redis desktop manager.",
   "author": "Another",
   "private": true,
@@ -14,7 +14,7 @@
     "appId": "me.qii404.another-redis-desktop-manager",
     "productName": "Another Redis Desktop Manager",
     "artifactName": "${productName}-${os}-${version}-${arch}.${ext}",
-    "copyright": "Copyright © 2024 qii404",
+    "copyright": "Copyright © 2026 ARDM",
     "asar": true,
     "directories": {
       "output": "build-apps",

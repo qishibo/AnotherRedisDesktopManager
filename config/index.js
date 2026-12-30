@@ -43,7 +43,7 @@ module.exports = {
     // Paths
     assetsRoot: path.resolve(__dirname, '../dist'),
     assetsSubDirectory: 'static',
-    // when not web conditon, such as index.html as main, relative path
+    // when not web condition, such as index.html as main, relative path
     assetsPublicPath: './',
 
     /**

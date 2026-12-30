@@ -2,11 +2,14 @@ name: Publish to WinGet
 on:
   release:
     types: [released]
+# the winget-pkgs pull request uses WINGET_TOKEN, the job token only reads the release
+permissions:
+  contents: read
 jobs:
   publish:
     runs-on: windows-latest
     steps:
-      - uses: vedantmgoyal9/winget-releaser@main
+      - uses: vedantmgoyal9/winget-releaser@v2
         with:
           identifier: qishibo.AnotherRedisDesktopManager
           installers-regex: '\.exe$' # Only .exe files

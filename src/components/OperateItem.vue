@@ -199,7 +199,7 @@ export default {
 
       this.dbKeysCount = {};
       this.client.info().then((info) => {
-        const keyspace = info.split('# Keyspace')[1].trim().split('\n');
+        const keyspace = info.split('# Keyspace')[1].split(/\n#/)[0].trim().split('\n');
         let keyCount = [];
 
         for (const line of keyspace) {
@@ -213,7 +213,7 @@ export default {
         // max/last db which exists keys
         const maxDb = parseInt(keyCount[1]);
 
-        if (maxDb > 16) {
+        if (maxDb >= 16) {
           this.dbs = [...Array(maxDb + 1).keys()];
         }
       }).catch(() => {});

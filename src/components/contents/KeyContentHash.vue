@@ -282,7 +282,7 @@ export default {
           client.hdel(key, before.key);
         }
 
-        // set ttl if supportted
+        // set ttl if supported
         if (this.ttlSupport && afterTTL > 0) {
           this.client.call('HEXPIRE', key, afterTTL, "FIELDS", 1, afterKey);
         }

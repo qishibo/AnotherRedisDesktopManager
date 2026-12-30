@@ -34,7 +34,7 @@
 - 可以在[github](https://github.com/qishibo/AnotherRedisDesktopManager/releases) 或者 [gitee](https://gitee.com/qishibo/AnotherRedisDesktopManager/releases)下载`dmg`安装包
 - 通过 **brew**: `brew install --cask another-redis-desktop-manager`
 - 或者通过App Store**赞助**, 然后让App Store帮你自动更新版本
-<br/>[![app store](https://cdn.jsdelivr.net/gh/qishibo/img/avail_app_store180.svg)](https://apps.apple.com/app/id1516451072)
+<br/>[![app store](https://cdn.jsdelivr.net/gh/qishibo/img/avail_app_store180.svg)](https://apps.apple.com/cn/app/id1516451072)
 
 
 ## 起飞!
@@ -59,8 +59,8 @@
 
 - 给我点个Star⭐⭐
 - 通过 [OpenCollective](https://opencollective.com/AnotherRedisDesktopManager)或者[Github Sponsor](https://github.com/sponsors/qishibo)
-- 如果你是Mac用户, 也可以通过从[App Store](https://apps.apple.com/app/id1516451072)购买来赞助, 然后应用商店会为你自动更新
-<br>[![app store](https://cdn.jsdelivr.net/gh/qishibo/img/avail_app_store180.svg)](https://apps.apple.com/app/id1516451072)
+- 如果你是Mac用户, 也可以通过从[App Store](https://apps.apple.com/cn/app/id1516451072)购买来赞助, 然后应用商店会为你自动更新
+<br>[![app store](https://cdn.jsdelivr.net/gh/qishibo/img/avail_app_store180.svg)](https://apps.apple.com/cn/app/id1516451072)
 - 如果你是Windows用户，还可以通过从[Win Store](https://www.microsoft.com/store/apps/9MTD84X0JFHZ)购买来赞助，商店就会帮你自动更新
 <br>[![windows store](https://cdn.jsdelivr.net/gh/qishibo/img/windows-store-icon182-56.png)](https://www.microsoft.com/store/apps/9MTD84X0JFHZ)
 - 微信赞助码 [觉得好用，赞助一些大白兔🐇奶糖!]
@@ -70,6 +70,7 @@
 
 ## 里程碑
 
+- 2026-11-11: SSH agent支持 && 链接编辑优化
 - 2026-08-15: TimeSeries\Vector\ARRAY类型支持 && 测试链接
 - 2026-07-29: 链接分组支持
 - 2025-10-01: 好久不见，新功能马上归来
@@ -253,6 +254,9 @@ npm run pack:linux
 --ssh-host 192.168.0.110
 --ssh-username root --ssh-password 123
 
+# SSH agent
+--ssh-agent
+
 # SENTINEL
 --sentinel-master-name mymaster
 --sentinel-node-password 123
@@ -281,7 +285,8 @@ npm run pack:linux
 | --ssh-host | 地址* | --ssh-port | 端口（默认22）|
 | --ssh-username | 用户名* | --ssh-password | 密码|
 | --ssh-private-key | 私钥路径 | --ssh-passphrase | 私钥密码|
-| --ssh-timeout | 超时（秒） | | &nbsp;|
+| --ssh-timeout | 超时（秒） | --ssh-agent | 启用SSH Agent|
+| --ssh-agent-path | SSH Agent套接字路径<br>默认SSH_AUTH_SOCK/Pageant| | &nbsp;|
 
 #### CLUSTER
 

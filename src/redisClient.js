@@ -5,6 +5,7 @@ import { remote } from 'electron';
 import { writeCMD } from '@/commands.js';
 
 const fs = require('fs');
+const tls = require('tls');
 
 const { sendCommand } = Redis.prototype;
 
@@ -88,7 +89,13 @@ export default {
   },
 
   createSSHConnection(sshOptions, host, port, auth, config) {
-    const sshOptionsDict = this.getSSHOptions(sshOptions, host, port);
+    let sshOptionsDict;
+
+    try {
+      sshOptionsDict = this.getSSHOptions(sshOptions, host, port);
+    } catch (e) {
+      return Promise.reject(e);
+    }
 
     const configRaw = JSON.parse(JSON.stringify(config));
     const sshConfigRaw = JSON.parse(JSON.stringify(sshOptionsDict));
@@ -163,6 +170,41 @@ export default {
     return sshPromise;
   },
 
+  getSSHAuthType(options = {}) {
+    if (options.authType) {
+      return options.authType;
+    }
+    // Compatible with old config: privatekey > password > agent
+    if (options.privatekey) {
+      return 'privatekey';
+    }
+    else if (options.password) {
+      return 'password';
+    }
+    else if (options.agentPath) {
+      return 'agent';
+    }
+    else {
+      return 'privatekey';
+    }
+  },
+
+  getSSHAgentPath(options) {
+    if (options.agentPath) {
+      return options.agentPath;
+    }
+
+    if (process.env.SSH_AUTH_SOCK) {
+      return process.env.SSH_AUTH_SOCK;
+    }
+
+    if (process.platform === 'win32') {
+      return 'pageant';
+    }
+
+    return undefined;
+  },
+
   getSSHOptions(options, host, port) {
     const tunnelOptions = {
       autoClose: false,
@@ -179,12 +221,32 @@ export default {
       host: options.host,
       port: options.port,
       username: options.username,
-      password: options.password,
-      privateKey: this.getFileContent(options.privatekey, options.privatekeybookmark),
-      passphrase: options.passphrase ? options.passphrase : undefined,
       readyTimeout: (options.timeout) > 0 ? (options.timeout * 1000) : 30000,
       keepaliveInterval: 10000,
     };
+
+    const authType = this.getSSHAuthType(options);
+
+    // auth by private key
+    if (authType === 'privatekey') {
+      sshOptions.privateKey = this.getFileContent(options.privatekey, options.privatekeybookmark);
+      sshOptions.passphrase = options.passphrase ? options.passphrase : undefined;
+    }
+    // auth by SSH agent
+    else if (authType === 'agent') {
+      const agent = this.getSSHAgentPath(options);
+
+      if (!agent) {
+        throw new Error('Please configure agent path or set env SSH_AUTH_SOCK');
+      }
+
+      sshOptions.agent = agent;
+    }
+    // auth by password
+    else {
+      sshOptions.password = options.password;
+    }
+
     // forward link in ssh server
     const forwardOptions = {
       // set srcAddr/srcPort undefined to use server.address() automatically
@@ -323,6 +385,8 @@ export default {
   },
 
   getTLSOptions(options) {
+    const verifyServer = !!options.ca;
+
     return {
       // ca: options.ca ? fs.readFileSync(options.ca) : '',
       // key: options.key ? fs.readFileSync(options.key) : '',
@@ -334,10 +398,10 @@ export default {
       // SNI server name
       servername: options.servername || undefined,
 
-      checkServerIdentity: (servername, cert) =>
-        // skip certificate hostname validation
-        undefined,
-      rejectUnauthorized: false,
+      checkServerIdentity: verifyServer
+        ? tls.checkServerIdentity
+        : () => undefined,
+      rejectUnauthorized: verifyServer,
     };
   },
 
@@ -359,22 +423,26 @@ export default {
       return undefined;
     }
 
+    let bookmarkClose;
     try {
       // mac app store version, read through bookmark
       if (bookmark) {
-        const bookmarkClose = remote.app.startAccessingSecurityScopedResource(bookmark);
+        bookmarkClose = remote.app.startAccessingSecurityScopedResource(bookmark);
       }
 
-      const content = fs.readFileSync(file);
-      (typeof bookmarkClose === 'function') && bookmarkClose();
-
-      return content;
+      return fs.readFileSync(file);
     } catch (e) {
       // force alert
       alert(`${vue.$t('message.key_no_permission')}\n[${e.message}]`);
       vue.$bus.$emit('closeConnection');
 
       return undefined;
+    } finally {
+      if (typeof bookmarkClose === 'function') {
+        try {
+          bookmarkClose();
+        } catch (e) {}
+      }
     }
   },
 };
