@@ -102,6 +102,10 @@ const en = {
     update_download_progress: 'Download Progress',
     update_downloaded: 'Update Download Completed, Restart Your App Please.\
     [Tips]: If you are using Windows, after closing the app, waiting the desktop icon to refresh to a normal state(about 10 seconds), and then you can reopen it',
+    update_downloaded_title: 'Update Download Completed',
+    restart_to_update_tip: 'Restart now to install the update and reopen the app automatically. Choosing Later will install it when you close the app.',
+    restart_now: 'Restart Now',
+    update_later: 'Later',
     mac_not_support_auto_update: 'Mac Does Not Support Automatic Update, Please Manually <a href="https://github.com/qishibo/AnotherRedisDesktopManager/releases">Download</a> And Reinstall,\
     Or Run <br><code>brew reinstall --cask another-redis-desktop-manager </code>\
     <br><hr><br>❤️if it\'s useful to you ,you can sponsor through <a href="https://apps.apple.com/app/id1516451072">AppStore</a>, and AppStore will automatically update it for you.',

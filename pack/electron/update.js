@@ -25,6 +25,10 @@ const update = () => {
         // mainEvent.sender.send('update-error', err);
       });
   });
+
+  ipcMain.on('quit-and-install', () => {
+    autoUpdater.quitAndInstall();
+  });
 };
 
 function bindMainListener() {
