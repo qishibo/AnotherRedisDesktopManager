@@ -113,7 +113,8 @@ export default {
 
       nodes.map((node) => {
         const scanOption = {
-          match: `${pattern}*`,
+          // folder name is literal, escape glob chars in it
+          match: `${pattern.replace(/[*?[\]\\]/g, '\\$&')}*`,
           count: this.scanPageSize,
         };
 
