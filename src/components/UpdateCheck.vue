@@ -126,10 +126,13 @@ export default {
         // this.$notify.closeAll();
         this.setProgressBar(100);
         this.resetDownloadProcess();
-        this.$notify.success({
-          title: this.$t('message.update_downloaded'),
+        this.$confirm(this.$t('message.update_downloaded'), {
+          confirmButtonText: this.$t('message.restart_now'),
+          cancelButtonText: this.$t('message.update_later'),
           duration: 0,
-        });
+        }).then(() => {
+          ipcRenderer.send('quit-and-install');
+        }).catch(() => {});
       });
     },
     setProgressBar(percent) {
