@@ -126,8 +126,7 @@ export default {
         // this.$notify.closeAll();
         this.setProgressBar(100);
         this.resetDownloadProcess();
-        this.$confirm(this.$t('message.restart_to_update_tip'), {
-          title: this.$t('message.update_downloaded_title'),
+        this.$confirm(this.$t('message.update_downloaded'), {
           confirmButtonText: this.$t('message.restart_now'),
           cancelButtonText: this.$t('message.update_later'),
           duration: 0,

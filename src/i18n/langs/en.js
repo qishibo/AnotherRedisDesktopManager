@@ -100,10 +100,7 @@ const en = {
     update_error: 'Update Failed',
     update_downloading: 'Downloading...',
     update_download_progress: 'Download Progress',
-    update_downloaded: 'Update Download Completed, Restart Your App Please.\
-    [Tips]: If you are using Windows, after closing the app, waiting the desktop icon to refresh to a normal state(about 10 seconds), and then you can reopen it',
-    update_downloaded_title: 'Update Download Completed',
-    restart_to_update_tip: 'Restart now to install the update and reopen the app automatically. Choosing Later will install it when you close the app.',
+    update_downloaded: 'Update downloaded, restart the app to take effect.',
     restart_now: 'Restart Now',
     update_later: 'Later',
     mac_not_support_auto_update: 'Mac Does Not Support Automatic Update, Please Manually <a href="https://github.com/qishibo/AnotherRedisDesktopManager/releases">Download</a> And Reinstall,\

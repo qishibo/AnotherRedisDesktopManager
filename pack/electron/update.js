@@ -27,7 +27,8 @@ const update = () => {
   });
 
   ipcMain.on('quit-and-install', () => {
-    autoUpdater.quitAndInstall();
+    // silent install (/S, same as autoInstallOnAppQuit) + relaunch after install
+    autoUpdater.quitAndInstall(true, true);
   });
 };
 
