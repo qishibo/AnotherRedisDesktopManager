@@ -101,6 +101,8 @@ const pt = {
     update_downloading: 'Baixando...',
     update_download_progress: 'Download em progresso',
     update_downloaded: 'Atualização baixada, reinicie o aplicativo para que entre em vigor.',
+    restart_now: 'Reiniciar agora',
+    update_later: 'Depois',
     mac_not_support_auto_update: 'Mac não suporta atualização automática, faça o <a href="https://github.com/qishibo/AnotherRedisDesktopManager/releases">download</a> e reinstale manualmente, \
     Ou execute <br><code>brew reinstall --cask another-redis-desktop-manager </code>\
     <br><hr><br>❤️se for útil para você, você pode patrocinar através da <a href="https://apps.apple.com/app/id1516451072">AppStore</a>, e a AppStore irá atualizá-lo automaticamente para você.',

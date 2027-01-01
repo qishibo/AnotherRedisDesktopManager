@@ -101,6 +101,8 @@ const ua = {
     update_downloading: 'Завантаження ...',
     update_download_progress: 'Прогрес завантаження',
     update_downloaded: 'Оновлення завантажено, перезапустіть програму, щоб застосувати його.',
+    restart_now: 'Перезапустити зараз',
+    update_later: 'Пізніше',
     mac_not_support_auto_update: 'MacOS не підтримує автоматичне оновлення, <a href="https://github.com/qishibo/AnotherRedisDesktopManager/releases">скачайте</a> і перевстановіть додаток вручну, \
     Або виконайте комманду <br><code>brew reinstall --cask another-redis-desktop-manager </code>\
     <br><hr><br>❤️якщо це корисно для вас, ви можете спонсорувати через <a href="https://apps.apple.com/app/id1516451072">AppStore</a>, і AppStore автоматично оновить його для вас.',
