@@ -25,6 +25,11 @@ const update = () => {
         // mainEvent.sender.send('update-error', err);
       });
   });
+
+  ipcMain.on('quit-and-install', () => {
+    // silent install (/S, same as autoInstallOnAppQuit) + relaunch after install
+    autoUpdater.quitAndInstall(true, true);
+  });
 };
 
 function bindMainListener() {
