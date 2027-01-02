@@ -13,41 +13,30 @@ export default {
 
     return buf.equals(Buffer.from(buf.toString()));
   },
-  bufToString(buf, forceHex = false) {
-    // if (typeof buf == 'string') {
-    //   return buf;
-    // }
-
+  bufToString(buf, escapeBackslash = false) {
     if (!Buffer.isBuffer(buf)) {
       return buf;
     }
 
+    // valid UTF-8: show as text
     if (this.bufVisible(buf)) {
       const text = buf.toString();
 
-      // Hex view saves through xToBuffer. '\' is the only prefix of \xNN,
-      // so a printable value must escape it or save will decode "\x" as hex.
-      if (forceHex) {
-        return text.replaceAll('\\', '\\x5c');
+      // Hex view saves via xToBuffer, where '\' starts an escape.
+      // Escape every backslash so printable text round-trips.
+      if (escapeBackslash) {
+        return text.replaceAll('\\', '\\\\');
       }
 
       return text;
     }
 
-    return this.bufToHex(buf);
-  },
-  bufToQuotation(buf) {
-    const str = this.bufToString(buf).replaceAll('"', '\\"');
-    return `"${str}"`;
-  },
-  bufToHex(buf) {
+    // Not valid UTF-8: show byte by byte; printable ASCII stays raw.
+    // 0x5C becomes a doubled backslash so xToBuffer won't read what follows
+    // as a hex escape (#1425).
     const result = buf.toJSON().data.map((item) => {
-      // 0x5C is the '\' that begins the \xNN escape xToBuffer parses.
-      // A stored 5C 78 would otherwise show as a literal "\x" and save
-      // would treat the next two characters as hex, truncating the value.
-      // Every other visible ASCII byte stays a raw character.
       if (item === 0x5c) {
-        return '\\x5c';
+        return '\\\\';
       }
 
       if (item >= 32 && item <= 126) {
@@ -59,11 +48,19 @@ export default {
 
     return result.join('');
   },
+  bufToQuotation(buf) {
+    const str = this.bufToString(buf, true).replaceAll('"', '\\"');
+    return `"${str}"`;
+  },
   xToBuffer(str) {
     let result = '';
 
     for (let i = 0; i < str.length;) {
-      if (str.substr(i, 2) == '\\x') {
+      const pair = str.substr(i, 2);
+      if (pair === '\\\\') {
+        result += '5c';
+        i += 2;
+      } else if (pair === '\\x') {
         result += str.substr(i + 2, 2);
         i += 4;
       } else {

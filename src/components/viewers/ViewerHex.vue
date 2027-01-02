@@ -15,7 +15,7 @@ export default {
   props: ['content', 'contentVisible', 'disabled'],
   watch: {
     content(val) {
-      // refresh. forceHex escapes a raw '\' so xToBuffer can round-trip.
+      // refresh. escapeBackslash doubles '\' so xToBuffer can round-trip.
       this.contentDisplay = this.$util.bufToString(val, true);
     },
   },

@@ -33,6 +33,27 @@ describe('ViewerHex', () => {
     expect(wrapper.vm.contentDisplay).toBe('\\x00A\\xff');
   });
 
+  it('escapes 5C 78 in binary content so save round-trips', () => {
+    const content = Buffer.concat([Buffer.alloc(4, 0x41), Buffer.from([0x5c, 0x78, 0xff])]);
+    const wrapper = mountViewer({ content });
+
+    expect(wrapper.vm.contentDisplay).toBe('AAAA\\\\x\\xff');
+    expect(wrapper.vm.getContent().equals(content)).toBe(true);
+  });
+
+  it('escapes backslashes in printable content', () => {
+    const content = Buffer.from('C:\\Users\\x41\\xe1');
+    const wrapper = mountViewer({ content });
+
+    expect(wrapper.vm.contentDisplay).toBe('C:\\\\Users\\\\x41\\\\xe1');
+    expect(wrapper.vm.getContent().equals(content)).toBe(true);
+
+    const pathContent = Buffer.from('C:\\Users\\new');
+    const pathWrapper = mountViewer({ content: pathContent });
+    expect(pathWrapper.vm.contentDisplay).toBe('C:\\\\Users\\\\new');
+    expect(pathWrapper.vm.getContent().equals(pathContent)).toBe(true);
+  });
+
   it('updates display when content prop changes', async () => {
     const wrapper = mountViewer({ content: Buffer.from('A') });
     expect(wrapper.vm.contentDisplay).toBe('A');
