@@ -13,40 +13,54 @@ export default {
 
     return buf.equals(Buffer.from(buf.toString()));
   },
-  bufToString(buf, forceHex = false) {
-    // if (typeof buf == 'string') {
-    //   return buf;
-    // }
-
+  bufToString(buf, escapeBackslash = false) {
     if (!Buffer.isBuffer(buf)) {
       return buf;
     }
 
-    if (!forceHex && this.bufVisible(buf)) {
-      return buf.toString();
+    // valid UTF-8: show as text
+    if (this.bufVisible(buf)) {
+      const text = buf.toString();
+
+      // Hex view saves via xToBuffer, where '\' starts an escape.
+      // Escape every backslash so printable text round-trips.
+      if (escapeBackslash) {
+        return text.replaceAll('\\', '\\\\');
+      }
+
+      return text;
     }
 
-    return this.bufToHex(buf);
-  },
-  bufToQuotation(buf) {
-    const str = this.bufToString(buf).replaceAll('"', '\\"');
-    return `"${str}"`;
-  },
-  bufToHex(buf) {
+    // Not valid UTF-8: show byte by byte; printable ASCII stays raw.
+    // 0x5C becomes a doubled backslash so xToBuffer won't read what follows
+    // as a hex escape (#1425).
     const result = buf.toJSON().data.map((item) => {
+      if (item === 0x5c) {
+        return '\\\\';
+      }
+
       if (item >= 32 && item <= 126) {
         return String.fromCharCode(item);
       }
+
       return `\\x${item.toString(16).padStart(2, 0)}`;
     });
 
     return result.join('');
   },
+  bufToQuotation(buf) {
+    const str = this.bufToString(buf, true).replaceAll('"', '\\"');
+    return `"${str}"`;
+  },
   xToBuffer(str) {
     let result = '';
 
     for (let i = 0; i < str.length;) {
-      if (str.substr(i, 2) == '\\x') {
+      const pair = str.substr(i, 2);
+      if (pair === '\\\\') {
+        result += '5c';
+        i += 2;
+      } else if (pair === '\\x') {
         result += str.substr(i + 2, 2);
         i += 4;
       } else {
